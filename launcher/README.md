@@ -42,6 +42,8 @@ Keine Tasten-Dienste (`HOME_KEY_SERVICE`, `INPUT_KEY_SERVICE`) einschalten.
 
 ## Rückgängig
 
+Eigene Einstellungen, Wallpaper und Dock zurücksetzen: `tools/tv.py 'pm clear com.gathin.tvhome'`.
+
 Der Launcher ist eine normale App und lässt sich entfernen, ohne dass der TV etwas verliert:
 
 ```sh
@@ -51,21 +53,49 @@ tools/venv/bin/python tools/tv.py 'pm uninstall com.gathin.tvhome'
 (Das betrifft nur diese selbst installierte App, keine Systempakete.) Für Phase 4 (Home-Übernahme) kommt der
 Rückweg zum Google-TV-Launcher hier dazu.
 
+## Launcher-Einstellungen
+
+Einstellungen-Pille (oben rechts) → „Launcher-Einstellungen“: Wallpaper ändern, Hochkant-Fotos (zuschneiden oder
+ganz zeigen), Standard-Wallpaper wiederherstellen, Farbschema (Satt/Vibrant, Standard/Tonal Spot,
+Bildtreu/Fidelity), Glas (Selektiv/Aus), Dock anpassen und die Einstellungen des Originals.
+
 ## Dock anpassen
 
-Die App-Reihe kommt aus `app/src/main/res/values/config.xml`, Liste `dock_apps` (Paketnamen, in dieser Reihenfolge;
-nicht installierte werden übersprungen). Danach folgt immer „Alle Apps“. Paketnamen auf dem TV:
-`tools/tv.py 'pm list packages'`. Ändern, neu bauen, installieren. Ein Dock-Editor in den Launcher-Einstellungen
-kommt in Phase 2.
+Am TV: Launcher-Einstellungen → „Dock anpassen“. OK nimmt eine App ins Dock oder heraus (höchstens 8), Links/Rechts
+verschiebt sie. „Auf Standard zurücksetzen“ nimmt wieder die Liste aus `config.xml`.
 
-Aktuell: Netflix (`com.netflix.ninja`), Prime Video (`com.amazon.amazonvideo.livingroom`), WOW (`de.sky.online`),
+Die Standardliste steht in `app/src/main/res/values/config.xml`, Liste `dock_apps` (Paketnamen, in dieser
+Reihenfolge; nicht installierte werden übersprungen). Danach folgt immer „Alle Apps“.
+
+Standard: Netflix (`com.netflix.ninja`), Prime Video (`com.amazon.amazonvideo.livingroom`), WOW (`de.sky.online`),
 YouTube (`com.google.android.youtube.tv`), Disney+ (`com.disney.disneyplus`), Spotify (`com.spotify.tv.android`).
 
 ## Wallpaper ändern
 
-Phase 1: ein mitgeliefertes Standard-Wallpaper, `app/src/main/res/drawable-nodpi/mein_wallpaper.webp`, erzeugt mit
-`python3 mein-launcher/tools/render_wallpaper.py`. Phase 2 bringt „Wallpaper ändern“ per QR-Code.
+Am TV: Launcher-Einstellungen → „Wallpaper ändern“. Der TV zeigt einen QR-Code und eine 6-stellige PIN. Mit dem
+Handy (im selben Netz) scannen, Foto wählen, PIN eingeben, „Als Wallpaper setzen“. Das Bild wird beim Dekodieren
+verkleinert, nach EXIF gedreht und auf 16:9 zugeschnitten (JPG, PNG, HEIC, höchstens 30 MB); danach berechnet der
+Launcher einmal das Farbschema und die weichgezeichnete Kopie für das Glas.
+
+Der Upload-Server läuft nur, solange dieser Bildschirm offen ist: nur im lokalen Netz, zufälliger Port, PIN-Pflicht
+(nach 5 Fehlversuchen beendet), nach dem Upload oder beim Schließen sofort aus.
+
+Notlösung über ADB: ein Bild in den Eingangsordner des Launchers legen, er übernimmt es beim nächsten Öffnen.
+
+```sh
+tools/venv/bin/python tools/b64push.py foto.jpg /sdcard/Android/data/com.gathin.tvhome/files/wallpaper-inbox/foto.jpg
+```
+
+Das mitgelieferte Standard-Wallpaper (`app/src/main/res/drawable-nodpi/mein_wallpaper.webp`) entsteht mit
+`python3 mein-launcher/tools/render_wallpaper.py`.
 
 ## Lizenzen
 
-`app/src/main/assets/licenses/`: Roboto Flex (OFL 1.1), Hinweise zu Material Icons (Apache 2.0) und zur Basis (MIT).
+`app/src/main/assets/licenses/`: Roboto Flex (OFL 1.1), Material Color Utilities (Apache 2.0, eingebettet unter
+`mein/mcu/`, siehe dortige README), Hinweise zu Material Icons und ZXing (Apache 2.0) und zur Basis (MIT).
+
+## Abweichungen von den Regeln des Originals (bewusst, siehe AUFTRAG.md)
+
+`INTERNET`-Berechtigung (Wallpaper-Upload, später Home Assistant), neue Abhängigkeiten (ZXing core), APK über der
+Größengrenze des Originals. Dadurch schlagen im Fork einige Original-Tests fehl: `test_launcher_no_network` (4) und,
+wegen des Activity-Alias, `test_thomson_40fg2s14w_note` (2).
