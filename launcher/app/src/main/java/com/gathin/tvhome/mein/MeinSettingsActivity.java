@@ -16,7 +16,7 @@ import java.util.concurrent.Executors;
 public class MeinSettingsActivity extends Activity {
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private MeinSettings settings;
-    private TextView variantValue, glassValue, portraitValue, haValue;
+    private TextView variantValue, glassValue, portraitValue, haValue, bannerValue;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -51,6 +51,12 @@ public class MeinSettingsActivity extends Activity {
             settings.bump();
             updateValues();
         });
+        bannerValue = screen.row(0, "Banner-Glas", "", v -> {
+            float t = settings.bannerTint();
+            settings.setBannerTint(t > 0.5f ? 0.40f : t > 0.3f ? 0.25f : 0.55f);
+            settings.bump();
+            updateValues();
+        });
         haValue = screen.row(R.drawable.mein_ic_home, "Home Assistant", "",
                 v -> startActivity(new Intent(this, HaSetupActivity.class)));
         screen.row(0, "Home Assistant entfernen", null, v -> {
@@ -72,6 +78,8 @@ public class MeinSettingsActivity extends Activity {
         variantValue.setText(MeinSettings.VARIANT_TONAL.equals(v) ? "Standard (Tonal Spot)"
                 : MeinSettings.VARIANT_FIDELITY.equals(v) ? "Bildtreu (Fidelity)" : "Satt (Vibrant)");
         glassValue.setText(settings.glassOn() ? "Selektiv" : "Aus");
+        float t = settings.bannerTint();
+        bannerValue.setText(t > 0.5f ? "Dezent (55 %)" : t > 0.3f ? "Mittel (40 %)" : "Klar (25 %)");
         portraitValue.setText(settings.portraitFit() ? "Ganz zeigen" : "Zuschneiden");
         haValue.setText(new HaConfig(this).configured() ? "eingerichtet" : "nicht eingerichtet");
     }

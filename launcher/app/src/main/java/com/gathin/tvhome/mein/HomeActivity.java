@@ -61,6 +61,8 @@ public class HomeActivity extends Activity {
         @Override public void setValue(HomeActivity a, float value) { a.colorProgress = value; a.applyColors(); }
     };
     private Glass glass;
+    /** Eigenes Glas für das Banner: dieselbe weichgezeichnete Kopie, aber einstellbare Tönung. */
+    private Glass bannerGlass;
     private FrameLayout root;
     private TextView greeting, date;
     private PillView pillInputs, pillNetwork, pillSettings;
@@ -114,11 +116,13 @@ public class HomeActivity extends Activity {
         root = new FrameLayout(this);
         root.setClipChildren(false);
         glass = new Glass(root, palette);
+        bannerGlass = new Glass(root, palette).tintAlpha(settings.bannerTint());
         // Schneller Weg: ein schon verarbeitetes Wallpaper sofort zeigen; sonst erzeugt es der Hintergrund-Thread.
         if (store.current().isFile() && store.glass().isFile()) {
             palette.copyFrom(Palette.fromSeed(store.seed(), settings.variant()));
             shownScheme = schemeKey(store.version());
             glass.apply(palette, settings.glassOn());
+            bannerGlass.apply(palette, settings.glassOn());
             showWallpaper(loadWallpaper(), store.version());
         }
         inputs = new InputsMenu(this);
@@ -132,7 +136,7 @@ public class HomeActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT));
         home.addView(buildHeader(), new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT));
-        banner = new HomeBanner(this, palette, glass, new HomeBanner.Listener() {
+        banner = new HomeBanner(this, palette, bannerGlass, new HomeBanner.Listener() {
             @Override public void onOpenLast() { openLast(); }
             @Override public void onScene(int index) { triggerScene(index); }
         });
@@ -431,6 +435,7 @@ public class HomeActivity extends Activity {
         glassBitmap = pair[1];
         getWindow().setBackgroundDrawable(new BitmapDrawable(getResources(), wallpaperBitmap));
         glass.setBlurred(glassBitmap, getResources().getDisplayMetrics().widthPixels);
+        bannerGlass.setBlurred(glassBitmap, getResources().getDisplayMetrics().widthPixels);
         shownWallpaper = version;
         invalidateGlass();
     }
@@ -444,7 +449,7 @@ public class HomeActivity extends Activity {
     }
 
     private String schemeKey(long version) {
-        return version + "/" + settings.variant() + "/" + settings.glassOn();
+        return version + "/" + settings.variant() + "/" + settings.glassOn() + "/" + settings.bannerTint();
     }
 
     /**
@@ -499,6 +504,7 @@ public class HomeActivity extends Activity {
     private void applyColors() {
         palette.lerp(fromPalette, toPalette, colorProgress);
         glass.apply(palette, settings.glassOn());
+        bannerGlass.tintAlpha(settings.bannerTint()).apply(palette, settings.glassOn());
         banner.recolor();
         appRow.recolor(palette);
         invalidateGlass();
@@ -626,7 +632,8 @@ public class HomeActivity extends Activity {
     }
 
     private void openLauncherSettings() {
-        open(new Intent(this, MeinSettingsActivity.class));
+        // Immer frisch im eigenen Task öffnen (nicht dort weitermachen, wo man zuletzt war).
+        open(new Intent(this, MeinSettingsActivity.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK));
     }
 
     private void open(Intent i) {

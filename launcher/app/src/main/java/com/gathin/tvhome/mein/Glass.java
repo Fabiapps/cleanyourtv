@@ -24,6 +24,8 @@ public final class Glass {
     private BitmapShader shader;
     private float bitmapScale = 1f;
     private boolean on = true;
+    /** Deckkraft der Tönung über dem weichgezeichneten Bild (DESIGN.md: 0,55; das Banner ist einstellbar). */
+    private float tintAlpha = 0.55f;
 
     public Glass(View anyView, Palette palette) {
         edge.setStyle(Paint.Style.STROKE);
@@ -33,8 +35,14 @@ public final class Glass {
 
     public void apply(Palette palette, boolean selective) {
         on = selective;
-        tint.setColor(selective ? palette.glassTint() : palette.surfaceContainerHigh);
+        tint.setColor(selective ? Palette.withAlpha(palette.surface, tintAlpha) : palette.surfaceContainerHigh);
         edge.setColor(selective ? 0x1FFFFFFF : 0x0FFFFFFF);
+    }
+
+    /** Deckkraft der Tönung im Modus „Selektiv“; wirkt beim nächsten apply(). */
+    public Glass tintAlpha(float alpha) {
+        tintAlpha = alpha;
+        return this;
     }
 
     /** Die weichgezeichnete Kopie; screenWidth ist die Breite, auf die sie hochskaliert wird. */

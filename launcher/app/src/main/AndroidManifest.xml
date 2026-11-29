@@ -96,27 +96,33 @@
             android:screenOrientation="landscape"
             android:theme="@style/Theme.MeinHome" />
 
+        <!-- Eigener Task für die Einstellungsseiten: sonst holte HOME die zuletzt offene Einstellungsseite wieder
+             nach vorne statt des Startbildschirms (alle lagen im Task der HomeActivity). -->
         <activity
             android:name=".mein.MeinSettingsActivity"
             android:exported="false"
+            android:taskAffinity="com.gathin.tvhome.einstellungen"
             android:excludeFromRecents="true"
             android:screenOrientation="landscape"
             android:theme="@style/Theme.MeinHome" />
         <activity
             android:name=".mein.WallpaperActivity"
             android:exported="false"
+            android:taskAffinity="com.gathin.tvhome.einstellungen"
             android:excludeFromRecents="true"
             android:screenOrientation="landscape"
             android:theme="@style/Theme.MeinHome" />
         <activity
             android:name=".mein.HaSetupActivity"
             android:exported="false"
+            android:taskAffinity="com.gathin.tvhome.einstellungen"
             android:excludeFromRecents="true"
             android:screenOrientation="landscape"
             android:theme="@style/Theme.MeinHome" />
         <activity
             android:name=".mein.DockEditorActivity"
             android:exported="false"
+            android:taskAffinity="com.gathin.tvhome.einstellungen"
             android:excludeFromRecents="true"
             android:screenOrientation="landscape"
             android:theme="@style/Theme.MeinHome" />

@@ -36,6 +36,15 @@ final class MeinSettings {
         prefs.edit().putString("glass", on ? GLASS_SELECTIVE : GLASS_OFF).apply();
     }
 
+    /** Deckkraft der Glas-Tönung des Banners: 0,55 (Dezent, DESIGN.md), 0,40 (Mittel, Standard), 0,25 (Klar). */
+    float bannerTint() {
+        return prefs.getFloat("banner_tint", 0.40f);
+    }
+
+    void setBannerTint(float alpha) {
+        prefs.edit().putFloat("banner_tint", alpha).apply();
+    }
+
     /** Hochkant-Fotos: zuschneiden (Standard) oder ganz zeigen mit weichgezeichneten Seiten. */
     boolean portraitFit() {
         return PORTRAIT_FIT.equals(prefs.getString("portrait", PORTRAIT_CROP));
