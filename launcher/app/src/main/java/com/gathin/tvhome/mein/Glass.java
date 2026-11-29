@@ -22,8 +22,9 @@ public final class Glass {
     private final Paint edge = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Matrix matrix = new Matrix();
     private final int[] loc = new int[2];
-    private BitmapShader shader;
-    private float bitmapScale = 1f;
+    private BitmapShader shader, lightShader;
+    private float bitmapScale = 1f, lightScale = 1f;
+    private final Paint lightBlur = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private boolean on = true;
     /** Deckkraft der Tönung über dem weichgezeichneten Bild (DESIGN.md: 0,55; das Banner ist einstellbar). */
     private float tintAlpha = 0.55f;
@@ -63,6 +64,18 @@ public final class Glass {
         bitmapScale = screenWidth / (float) blurred.getWidth();
     }
 
+    /** Die leicht weichgezeichnete Kopie für „Milchglas“ (darf null sein: dann die normale). */
+    public void setBlurredLight(Bitmap light, int screenWidth) {
+        if (light == null) {
+            lightShader = null;
+            lightBlur.setShader(null);
+            return;
+        }
+        lightShader = new BitmapShader(light, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+        lightBlur.setShader(lightShader);
+        lightScale = screenWidth / (float) light.getWidth();
+    }
+
     public boolean isOn() {
         return on;
     }
@@ -76,7 +89,11 @@ public final class Glass {
         if (on && isClear()) {
             // Milchglas: weichgezeichnetes Wallpaper, weißer Schleier 2 %, Lichtreflex (Weiß 10 % → 0 bis zur halben
             // Höhe) und hellere Kante. Der Reflex-Shader wird nur bei neuer Höhe neu angelegt.
-            if (shader != null) drawBlur(canvas, v, path);
+            if (lightShader != null) {
+                drawBlur(canvas, v, path, lightShader, lightBlur, lightScale);
+            } else if (shader != null) {
+                drawBlur(canvas, v, path, shader, blur, bitmapScale);
+            }
             milk.setColor(0x05FFFFFF);   // ≈ 2 % Weiß
             canvas.drawPath(path, milk);
             int h = v.getHeight();
@@ -89,19 +106,19 @@ public final class Glass {
             canvas.drawPath(path, edge);
             return;
         }
-        if (on && shader != null) drawBlur(canvas, v, path);
+        if (on && shader != null) drawBlur(canvas, v, path, shader, blur, bitmapScale);
         canvas.drawPath(path, tint);
         canvas.drawPath(path, edge);
     }
 
     /** Den passenden Ausschnitt der weichgezeichneten Kopie in path zeichnen. */
-    private void drawBlur(Canvas canvas, View v, Path path) {
+    private void drawBlur(Canvas canvas, View v, Path path, BitmapShader sh, Paint paint, float k) {
         // Lokaler Punkt p liegt auf dem Bildschirm bei loc + p·s; das Blur-Bild deckt den Bildschirm mit Faktor k.
         v.getLocationOnScreen(loc);
         float s = v.getScaleX() == 0f ? 1f : v.getScaleX();
-        matrix.setScale(bitmapScale / s, bitmapScale / s);
+        matrix.setScale(k / s, k / s);
         matrix.postTranslate(-loc[0] / s + v.getScrollX(), -loc[1] / s + v.getScrollY());
-        shader.setLocalMatrix(matrix);
-        canvas.drawPath(path, blur);
+        sh.setLocalMatrix(matrix);
+        canvas.drawPath(path, paint);
     }
 }

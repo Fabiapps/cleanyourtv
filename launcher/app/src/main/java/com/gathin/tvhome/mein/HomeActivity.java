@@ -50,6 +50,7 @@ public class HomeActivity extends Activity {
     private MeinSettings settings;
     private long shownWallpaper = -1;
     private long seenSettings;
+    private volatile boolean lightLoaded;
     private Bitmap wallpaperBitmap, glassBitmap;
     /** Überblendung zwischen zwei Paletten (slowEffects); palette ist der Zwischenstand, den alle lesen. */
     private final Palette fromPalette = new Palette(), toPalette = new Palette();
@@ -426,7 +427,8 @@ public class HomeActivity extends Activity {
         o.inScaled = false;
         Bitmap wp = BitmapFactory.decodeFile(store.current().getPath(), o);
         Bitmap gl = BitmapFactory.decodeFile(store.glass().getPath(), o);
-        return wp != null && gl != null ? new Bitmap[]{wp, gl} : null;
+        Bitmap light = store.glassLight().isFile() ? BitmapFactory.decodeFile(store.glassLight().getPath(), o) : null;
+        return wp != null && gl != null ? new Bitmap[]{wp, gl, light} : null;
     }
 
     private void showWallpaper(Bitmap[] pair, long version) {
@@ -436,6 +438,8 @@ public class HomeActivity extends Activity {
         getWindow().setBackgroundDrawable(new BitmapDrawable(getResources(), wallpaperBitmap));
         glass.setBlurred(glassBitmap, getResources().getDisplayMetrics().widthPixels);
         bannerGlass.setBlurred(glassBitmap, getResources().getDisplayMetrics().widthPixels);
+        bannerGlass.setBlurredLight(pair[2], getResources().getDisplayMetrics().widthPixels);
+        lightLoaded = pair[2] != null;
         shownWallpaper = version;
         invalidateGlass();
     }
@@ -464,6 +468,15 @@ public class HomeActivity extends Activity {
             store.importInbox(fit);
             long v = store.version();
             Bitmap[] pair = v != shownWallpaper ? loadWallpaper() : null;
+            // Leichte Glas-Kopie (Milchglas) für ein schon gezeigtes Wallpaper erst jetzt erzeugt: nachladen.
+            if (pair == null && !lightLoaded && store.glassLight().isFile()) {
+                Bitmap light = BitmapFactory.decodeFile(store.glassLight().getPath());
+                if (light != null) runOnUiThread(() -> {
+                    bannerGlass.setBlurredLight(light, getResources().getDisplayMetrics().widthPixels);
+                    lightLoaded = true;
+                    invalidateGlass();
+                });
+            }
             Palette next = Palette.fromSeed(store.seed(), variant);
             runOnUiThread(() -> {
                 if (isDestroyed()) return;

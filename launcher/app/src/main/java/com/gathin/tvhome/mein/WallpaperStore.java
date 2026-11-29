@@ -42,6 +42,9 @@ final class WallpaperStore {
     private static final String PREFS = "mein_wallpaper";
     /** 1/8 der Bildschirmgröße; Radius so, dass es hochskaliert ≈ 24 dp Blur entspricht. */
     static final int GLASS_DIVISOR = 8;
+    /** Leichte Kopie für „Milchglas“: 1/4 der Größe, Radius 3 (hochskaliert ≈ 6 dp statt ≈ 24 dp). */
+    static final int LIGHT_DIVISOR = 4;
+    private static final int LIGHT_RADIUS = 3;
     /** Upload-Grenze aus AUFTRAG.md. */
     static final long MAX_BYTES = 30L * 1024 * 1024;
 
@@ -57,6 +60,10 @@ final class WallpaperStore {
 
     File current() {
         return new File(dir, "current.jpg");
+    }
+
+    File glassLight() {
+        return new File(dir, "glass-light.png");
     }
 
     File glass() {
@@ -80,7 +87,10 @@ final class WallpaperStore {
 
     /** Sorgt dafür, dass ein verarbeitetes Wallpaper da ist (beim ersten Start: das mitgelieferte). Hintergrund. */
     synchronized void ensure() {
-        if (current().isFile() && glass().isFile() && version() != 0) return;
+        if (current().isFile() && glass().isFile() && version() != 0) {
+            if (!glassLight().isFile()) makeLightFromCurrent();
+            return;
+        }
         resetToDefault();
     }
 
@@ -240,11 +250,34 @@ final class WallpaperStore {
         Bitmap soft = Blur.blur(small, 6);
         write(screenSized, Bitmap.CompressFormat.JPEG, 92, current());
         write(soft, Bitmap.CompressFormat.PNG, 100, glass());
+        writeLight(screenSized);
         int seed = seedColor(small);
         small.recycle();
         soft.recycle();
         screenSized.recycle();
         prefs.edit().putInt("seed", seed).putLong("version", System.currentTimeMillis()).commit();
+    }
+
+    /** Leichte Glas-Kopie für Wallpaper von vor dieser Version nachträglich aus current.jpg erzeugen. */
+    private void makeLightFromCurrent() {
+        Bitmap b = BitmapFactory.decodeFile(current().getPath());
+        if (b == null) return;
+        try {
+            writeLight(b);
+        } catch (IOException e) {
+            Log.w(TAG, "leichte Glas-Kopie nicht speicherbar", e);
+        } finally {
+            b.recycle();
+        }
+    }
+
+    private void writeLight(Bitmap screenSized) throws IOException {
+        Bitmap small = Bitmap.createScaledBitmap(screenSized, screenSized.getWidth() / LIGHT_DIVISOR,
+                screenSized.getHeight() / LIGHT_DIVISOR, true);
+        Bitmap soft = Blur.blur(small, LIGHT_RADIUS);
+        write(soft, Bitmap.CompressFormat.PNG, 100, glassLight());
+        small.recycle();
+        soft.recycle();
     }
 
     private static void write(Bitmap b, Bitmap.CompressFormat format, int quality, File target) throws IOException {
