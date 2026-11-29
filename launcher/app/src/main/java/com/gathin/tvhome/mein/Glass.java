@@ -27,7 +27,9 @@ public final class Glass {
     private boolean on = true;
     /** Deckkraft der Tönung über dem weichgezeichneten Bild (DESIGN.md: 0,55; das Banner ist einstellbar). */
     private float tintAlpha = 0.55f;
-    /** „Glasklar“ (Tönung 0): kein Blur, keine Tönung; Glas nur durch hellere Kante und Lichtreflex oben. */
+    /** „Milchglas“ (Tönung 0): Blur wie sonst, statt dunkler Tönung ein weißer Schleier (2 %), hellere Kante und
+     *  Lichtreflex oben. */
+    private final Paint milk = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint sheen = new Paint(Paint.ANTI_ALIAS_FLAG);
     private int sheenHeight = -1;
 
@@ -72,8 +74,11 @@ public final class Glass {
     /** Füllt path (in den Koordinaten von v) mit Glas und zieht die Kante. */
     public void draw(Canvas canvas, View v, Path path) {
         if (on && isClear()) {
-            // Glasklar: das Wallpaper scheint unverändert durch; ein weißer Verlauf (10 % → 0 bis zur halben Höhe)
-            // deutet die spiegelnde Scheibe an. Der Shader wird nur bei neuer Höhe neu angelegt.
+            // Milchglas: weichgezeichnetes Wallpaper, weißer Schleier 2 %, Lichtreflex (Weiß 10 % → 0 bis zur halben
+            // Höhe) und hellere Kante. Der Reflex-Shader wird nur bei neuer Höhe neu angelegt.
+            if (shader != null) drawBlur(canvas, v, path);
+            milk.setColor(0x05FFFFFF);   // ≈ 2 % Weiß
+            canvas.drawPath(path, milk);
             int h = v.getHeight();
             if (h != sheenHeight) {
                 sheenHeight = h;
@@ -84,16 +89,19 @@ public final class Glass {
             canvas.drawPath(path, edge);
             return;
         }
-        if (on && shader != null) {
-            // Lokaler Punkt p liegt auf dem Bildschirm bei loc + p·s; das Blur-Bild deckt den Bildschirm mit Faktor k.
-            v.getLocationOnScreen(loc);
-            float s = v.getScaleX() == 0f ? 1f : v.getScaleX();
-            matrix.setScale(bitmapScale / s, bitmapScale / s);
-            matrix.postTranslate(-loc[0] / s + v.getScrollX(), -loc[1] / s + v.getScrollY());
-            shader.setLocalMatrix(matrix);
-            canvas.drawPath(path, blur);
-        }
+        if (on && shader != null) drawBlur(canvas, v, path);
         canvas.drawPath(path, tint);
         canvas.drawPath(path, edge);
+    }
+
+    /** Den passenden Ausschnitt der weichgezeichneten Kopie in path zeichnen. */
+    private void drawBlur(Canvas canvas, View v, Path path) {
+        // Lokaler Punkt p liegt auf dem Bildschirm bei loc + p·s; das Blur-Bild deckt den Bildschirm mit Faktor k.
+        v.getLocationOnScreen(loc);
+        float s = v.getScaleX() == 0f ? 1f : v.getScaleX();
+        matrix.setScale(bitmapScale / s, bitmapScale / s);
+        matrix.postTranslate(-loc[0] / s + v.getScrollX(), -loc[1] / s + v.getScrollY());
+        shader.setLocalMatrix(matrix);
+        canvas.drawPath(path, blur);
     }
 }

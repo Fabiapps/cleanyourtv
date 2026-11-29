@@ -80,7 +80,7 @@ public class MeinSettingsActivity extends Activity {
         glassValue.setText(settings.glassOn() ? "Selektiv" : "Aus");
         float t = settings.bannerTint();
         bannerValue.setText(t > 0.5f ? "Dezent (55 %)" : t > 0.3f ? "Mittel (40 %)" : t > 0.15f ? "Klar (25 %)"
-                : t > 0.05f ? "Fast klar (10 %)" : "Glasklar (0 %)");
+                : t > 0.05f ? "Fast klar (10 %)" : "Milchglas (2 % weiß)");
         portraitValue.setText(settings.portraitFit() ? "Ganz zeigen" : "Zuschneiden");
         haValue.setText(new HaConfig(this).configured() ? "eingerichtet" : "nicht eingerichtet");
     }
