@@ -46,6 +46,10 @@ public class HomeActivity extends Activity {
     static final String PREFS = "mein_home";
     static final String PREF_LAST_PKG = "last_pkg";
     private final Palette palette = new Palette();
+    private WallpaperStore store;
+    private MeinSettings settings;
+    private long shownWallpaper = -1;
+    private Bitmap wallpaperBitmap, glassBitmap;
     private Glass glass;
     private FrameLayout root;
     private TextView greeting, date;
@@ -91,14 +95,14 @@ public class HomeActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        BitmapFactory.Options o = new BitmapFactory.Options();
-        o.inScaled = false;
-        Bitmap wallpaper = BitmapFactory.decodeResource(getResources(), R.drawable.mein_wallpaper, o);
-        getWindow().setBackgroundDrawable(new BitmapDrawable(getResources(), wallpaper));
+        store = new WallpaperStore(this);
+        settings = new MeinSettings(this);
 
         root = new FrameLayout(this);
         root.setClipChildren(false);
         glass = new Glass(root, palette);
+        // Schneller Weg: ein schon verarbeitetes Wallpaper sofort zeigen; sonst erzeugt es der Hintergrund-Thread.
+        if (store.current().isFile() && store.glass().isFile()) showWallpaper(loadWallpaper(), store.version());
         inputs = new InputsMenu(this);
 
         home = new LinearLayout(this);
@@ -310,6 +314,50 @@ public class HomeActivity extends Activity {
         if (app != null) launch(app); else Toast.makeText(this, R.string.mein_not_available, Toast.LENGTH_SHORT).show();
     }
 
+    // ---- Wallpaper ------------------------------------------------------------------------------------
+
+    /** Bild + Glas-Kopie aus dem Speicher (Paar, damit beide zur selben Version gehören). */
+    private Bitmap[] loadWallpaper() {
+        BitmapFactory.Options o = new BitmapFactory.Options();
+        o.inScaled = false;
+        Bitmap wp = BitmapFactory.decodeFile(store.current().getPath(), o);
+        Bitmap gl = BitmapFactory.decodeFile(store.glass().getPath(), o);
+        return wp != null && gl != null ? new Bitmap[]{wp, gl} : null;
+    }
+
+    private void showWallpaper(Bitmap[] pair, long version) {
+        if (pair == null) return;
+        wallpaperBitmap = pair[0];
+        glassBitmap = pair[1];
+        getWindow().setBackgroundDrawable(new BitmapDrawable(getResources(), wallpaperBitmap));
+        glass.setBlurred(glassBitmap, getResources().getDisplayMetrics().widthPixels);
+        shownWallpaper = version;
+        invalidateGlass();
+    }
+
+    private void invalidateGlass() {
+        if (banner == null) return;
+        banner.invalidate();
+        pillInputs.invalidate();
+        pillNetwork.invalidate();
+        pillSettings.invalidate();
+    }
+
+    /** Im Hintergrund: Standard erzeugen, falls nötig, Inbox übernehmen, bei neuer Version neu laden. */
+    private void refreshWallpaper() {
+        boolean fit = settings.portraitFit();
+        worker.execute(() -> {
+            store.ensure();
+            store.importInbox(fit);
+            long v = store.version();
+            if (v == shownWallpaper) return;
+            Bitmap[] pair = loadWallpaper();
+            runOnUiThread(() -> {
+                if (!isDestroyed()) showWallpaper(pair, v);
+            });
+        });
+    }
+
     // ---- Navigation (DESIGN.md Abschnitt 7) ---------------------------------------------------------
 
     private enum Level { PILLS, BANNER, ROW, GRID, OTHER }
@@ -400,6 +448,11 @@ public class HomeActivity extends Activity {
     private void applyPage() {
         float h = root.getHeight();
         home.setTranslationY(-page * h);
+        // Das Glas hängt am Wallpaper, nicht an der Fläche: beim Verschieben neu zeichnen.
+        banner.invalidate();
+        pillInputs.invalidate();
+        pillNetwork.invalidate();
+        pillSettings.invalidate();
         gridPage.setTranslationY((1f - page) * h);
     }
 
@@ -492,6 +545,7 @@ public class HomeActivity extends Activity {
         super.onResume();
         MeinBridge.setHomeInFront(true);
         updateLast();
+        refreshWallpaper();
     }
 
     @Override

@@ -1,18 +1,28 @@
 package com.gathin.tvhome.mein;
 
+import android.graphics.Bitmap;
+import android.graphics.BitmapShader;
 import android.graphics.Canvas;
+import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.Path;
+import android.graphics.Shader;
 import android.view.View;
 
 /**
- * Glas aus DESIGN.md Abschnitt 4, nur für Banner und Pillen. Phase 1: Tönung surface mit Alpha 0,55 und 1 dp
- * Kante Weiß 12 %. Phase 2 zeichnet darunter den passenden Ausschnitt eines einmal weichgezeichneten
- * 1/8-Wallpapers. Modus „Aus“: deckend surfaceContainerHigh, Kante Weiß 6 %.
+ * Glas aus DESIGN.md Abschnitt 4, nur für Banner, Pillen und Menüs. Modus „Selektiv“: den passenden Ausschnitt
+ * des einmal weichgezeichneten 1/8-Wallpapers hochskaliert in die Form zeichnen (gleiche Lage wie das Wallpaper),
+ * darüber Tönung surface mit Alpha 0,55 und 1 dp Kante Weiß 12 %. Modus „Aus“: deckend surfaceContainerHigh,
+ * Kante Weiß 6 %. Kein RenderEffect, kein Blur pro Frame: pro Zeichnen nur eine Shader-Matrix.
  */
 public final class Glass {
+    private final Paint blur = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final Paint tint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint edge = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Matrix matrix = new Matrix();
+    private final int[] loc = new int[2];
+    private BitmapShader shader;
+    private float bitmapScale = 1f;
     private boolean on = true;
 
     public Glass(View anyView, Palette palette) {
@@ -27,12 +37,33 @@ public final class Glass {
         edge.setColor(selective ? 0x1FFFFFFF : 0x0FFFFFFF);
     }
 
+    /** Die weichgezeichnete Kopie; screenWidth ist die Breite, auf die sie hochskaliert wird. */
+    public void setBlurred(Bitmap blurred, int screenWidth) {
+        if (blurred == null) {
+            shader = null;
+            blur.setShader(null);
+            return;
+        }
+        shader = new BitmapShader(blurred, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+        blur.setShader(shader);
+        bitmapScale = screenWidth / (float) blurred.getWidth();
+    }
+
     public boolean isOn() {
         return on;
     }
 
     /** Füllt path (in den Koordinaten von v) mit Glas und zieht die Kante. */
     public void draw(Canvas canvas, View v, Path path) {
+        if (on && shader != null) {
+            // Lokaler Punkt p liegt auf dem Bildschirm bei loc + p·s; das Blur-Bild deckt den Bildschirm mit Faktor k.
+            v.getLocationOnScreen(loc);
+            float s = v.getScaleX() == 0f ? 1f : v.getScaleX();
+            matrix.setScale(bitmapScale / s, bitmapScale / s);
+            matrix.postTranslate(-loc[0] / s + v.getScrollX(), -loc[1] / s + v.getScrollY());
+            shader.setLocalMatrix(matrix);
+            canvas.drawPath(path, blur);
+        }
         canvas.drawPath(path, tint);
         canvas.drawPath(path, edge);
     }
