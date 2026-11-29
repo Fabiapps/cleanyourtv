@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wallpaper für den Fernseher</title>
+<style>
+  :root { --bg:#14110f; --card:#221c19; --text:#f2dfd7; --muted:#c9b3a9; --accent:#ffb68c; --on-accent:#542200; --err:#ffb4ab; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width:480px; margin:0 auto; padding:24px 16px 40px; }
+  h1 { font-size:24px; margin:8px 0 4px; }
+  p { color:var(--muted); margin:0 0 20px; }
+  .card { background:var(--card); border-radius:24px; padding:18px; }
+  label.file { display:block; border:2px dashed #5d4135; border-radius:16px; padding:22px; text-align:center; cursor:pointer; }
+  input[type=file] { display:none; }
+  #preview { display:none; width:100%; aspect-ratio:16/9; object-fit:cover; border-radius:12px; margin-top:14px; background:#000; }
+  #name { margin-top:8px; color:var(--muted); font-size:14px; word-break:break-all; }
+  .row { margin-top:18px; }
+  .row label { display:block; font-size:14px; color:var(--muted); margin-bottom:6px; }
+  input[type=text] { width:100%; font-size:28px; letter-spacing:.3em; text-align:center; padding:10px; border-radius:14px;
+    border:1px solid #5d4135; background:#1a1513; color:var(--text); }
+  .check { display:flex; gap:10px; align-items:center; margin-top:16px; color:var(--text); font-size:15px; }
+  .check input { width:22px; height:22px; accent-color:var(--accent); }
+  button { width:100%; margin-top:22px; padding:16px; border:0; border-radius:999px; background:var(--accent);
+    color:var(--on-accent); font-size:17px; font-weight:700; }
+  button:disabled { opacity:.5; }
+  progress { width:100%; height:8px; margin-top:16px; display:none; accent-color:var(--accent); }
+  #status { margin-top:14px; min-height:1.4em; }
+  #status.err { color:var(--err); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Wallpaper für den Fernseher</h1>
+  <p>Foto wählen, PIN vom Fernseher eintippen, fertig. Das Bild wird auf 16:9 zugeschnitten.</p>
+  <div class="card">
+    <label class="file" for="file">📷 Foto auswählen</label>
+    <input id="file" type="file" accept="image/*">
+    <img id="preview" alt="Vorschau">
+    <div id="name"></div>
+    <div class="row">
+      <label for="pin">PIN (steht auf dem Fernseher)</label>
+      <input id="pin" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]*">
+    </div>
+    <label class="check"><input id="fit" type="checkbox"> Hochkant-Foto ganz zeigen (Seiten weich gefüllt)</label>
+    <button id="send" disabled>Als Wallpaper setzen</button>
+    <progress id="bar" max="100" value="0"></progress>
+    <div id="status"></div>
+  </div>
+</main>
+<script>
+  const MAX = 30 * 1024 * 1024;
+  const file = document.getElementById('file'), pin = document.getElementById('pin'), send = document.getElementById('send');
+  const preview = document.getElementById('preview'), nameEl = document.getElementById('name');
+  const bar = document.getElementById('bar'), status = document.getElementById('status'), fit = document.getElementById('fit');
+  fit.checked = '__FIT__' === '1';
+  function check() { send.disabled = !(file.files.length && /^\d{6}$/.test(pin.value)); }
+  function say(text, err) { status.textContent = text; status.className = err ? 'err' : ''; }
+  file.addEventListener('change', () => {
+    const f = file.files[0];
+    if (!f) return check();
+    nameEl.textContent = f.name + ' · ' + (f.size / 1048576).toFixed(1) + ' MB';
+    if (f.size > MAX) { say('Die Datei ist größer als 30 MB.', true); file.value = ''; return check(); }
+    say('');
+    preview.src = URL.createObjectURL(f);
+    preview.style.display = 'block';
+    preview.onerror = () => { preview.style.display = 'none'; };   // z. B. HEIC: keine Vorschau im Browser
+    check();
+  });
+  pin.addEventListener('input', () => { pin.value = pin.value.replace(/\D/g, '').slice(0, 6); check(); });
+  send.addEventListener('click', () => {
+    const f = file.files[0];
+    if (!f) return;
+    send.disabled = true;
+    bar.style.display = 'block';
+    say('PIN wird geprüft …');
+    fetch('/check', { method: 'POST', headers: { 'X-Pin': pin.value } })
+      .then(r => r.ok ? upload(f) : r.text().then(t => { say(t || 'PIN falsch', true); send.disabled = false; bar.style.display = 'none'; }))
+      .catch(() => { say('Keine Verbindung zum Fernseher. Ist der Bildschirm „Wallpaper ändern“ noch offen?', true); send.disabled = false; });
+  });
+  function upload(f) {
+    say('Wird gesendet …');
+    const x = new XMLHttpRequest();
+    x.open('POST', '/upload');
+    x.setRequestHeader('X-Pin', pin.value);
+    x.setRequestHeader('X-Fit', fit.checked ? '1' : '0');
+    x.setRequestHeader('Content-Type', f.type || 'application/octet-stream');
+    x.upload.onprogress = e => { if (e.lengthComputable) bar.value = Math.round(100 * e.loaded / e.total); };
+    x.onload = () => {
+      if (x.status === 200) { bar.value = 100; say('Fertig! Der Fernseher übernimmt das Bild gleich.'); }
+      else { say(x.responseText || ('Fehler ' + x.status), true); send.disabled = false; }
+    };
+    x.onerror = () => { say('Keine Verbindung zum Fernseher. Ist der Bildschirm „Wallpaper ändern“ noch offen?', true); send.disabled = false; };
+    x.send(f);
+  }
+</script>
+</body>
+</html>

@@ -462,7 +462,8 @@ public class HomeActivity extends Activity {
             closeAllApps();
             return true;
         }
-        if (key == KeyEvent.KEYCODE_BACK && page > 0.5f) return true;
+        // Ein Launcher bleibt bei Zurück auf seiner Startseite (sonst käme der Google-TV-Launcher darunter hervor).
+        if (key == KeyEvent.KEYCODE_BACK) return true;
         return super.dispatchKeyEvent(event);
     }
 
