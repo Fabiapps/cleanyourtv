@@ -76,7 +76,11 @@ tools/venv/bin/python tools/tv.py 'pm uninstall com.gathin.tvhome'
 
 Einstellungen-Pille (oben rechts) → „Launcher-Einstellungen“: Wallpaper ändern, Hochkant-Fotos (zuschneiden oder
 ganz zeigen), Standard-Wallpaper wiederherstellen, Farbschema (Satt/Vibrant, Standard/Tonal Spot,
-Bildtreu/Fidelity), Glas (Selektiv/Aus), Dock anpassen und die Einstellungen des Originals.
+Bildtreu/Fidelity), Glas (Selektiv/Aus), Banner-Glas (Dezent 55 %, Mittel 40 %, Klar 25 %, Fast klar 10 %,
+Milchglas: leicht weichgezeichnet mit 2 % Weiß), Home Assistant, Dock anpassen und die Einstellungen des Originals.
+
+Lesbarkeit: Der Launcher misst bei jedem Wallpaper- oder Stufenwechsel einmal die Helligkeit hinter dem Banner und
+hinter Begrüßung/Uhr/Datum; bei hellem Hintergrund wird die Schrift dort dunkel (Farbton des Schemas).
 
 ## Dock anpassen
 
