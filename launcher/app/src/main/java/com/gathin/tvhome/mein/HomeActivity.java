@@ -17,6 +17,7 @@ import android.provider.Settings;
 import android.text.format.DateFormat;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
@@ -24,6 +25,10 @@ import android.widget.LinearLayout;
 import android.widget.TextClock;
 import android.widget.TextView;
 import android.widget.Toast;
+
+import androidx.dynamicanimation.animation.FloatPropertyCompat;
+import androidx.dynamicanimation.animation.SpringAnimation;
+import androidx.dynamicanimation.animation.SpringForce;
 
 import com.gathin.tvhome.LauncherSettingsActivity;
 import com.gathin.tvhome.MeinBridge;
@@ -49,6 +54,25 @@ public class HomeActivity extends Activity {
     private int networkIcon;
     private AppRow appRow;
     private HomeBanner banner;
+    private LinearLayout home;
+    private FrameLayout gridPage;
+    private AllAppsGrid grid;
+    private PillView lastPill;
+    /** 0 = Startbildschirm, 1 = „Alle Apps“-Raster; Zwischenwerte während der Feder. */
+    private float page;
+    private SpringAnimation pageSpring;
+
+    private static final FloatPropertyCompat<HomeActivity> PAGE = new FloatPropertyCompat<HomeActivity>("page") {
+        @Override public float getValue(HomeActivity a) { return a.page; }
+        @Override public void setValue(HomeActivity a, float value) { a.page = value; a.applyPage(); }
+    };
+
+    private final BroadcastReceiver packagesChanged = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            loadApps();
+        }
+    };
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
 
     private final BroadcastReceiver timeTick = new BroadcastReceiver() {
@@ -77,7 +101,7 @@ public class HomeActivity extends Activity {
         glass = new Glass(root, palette);
         inputs = new InputsMenu(this);
 
-        LinearLayout home = new LinearLayout(this);
+        home = new LinearLayout(this);
         home.setOrientation(LinearLayout.VERTICAL);
         home.setClipChildren(false);
         home.setClipToPadding(false);
@@ -95,7 +119,26 @@ public class HomeActivity extends Activity {
         appRow = new AppRow(this);
         home.addView(appRow, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT));
+        gridPage = new FrameLayout(this);
+        gridPage.setClipChildren(false);
+        gridPage.setPadding(dp(48), dp(28), dp(48), 0);
+        grid = new AllAppsGrid(this, palette);
+        gridPage.addView(grid, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT));
+        gridPage.setVisibility(View.INVISIBLE);
+        root.addView(gridPage, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT));
+        root.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> applyPage());
         setContentView(root);
+        IntentFilter pkgs = new IntentFilter(Intent.ACTION_PACKAGE_ADDED);
+        pkgs.addAction(Intent.ACTION_PACKAGE_REMOVED);
+        pkgs.addAction(Intent.ACTION_PACKAGE_CHANGED);
+        pkgs.addDataScheme("package");
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(packagesChanged, pkgs, Context.RECEIVER_NOT_EXPORTED);
+        } else {
+            registerReceiver(packagesChanged, pkgs);
+        }
         loadApps();
         handleIntent(getIntent());
     }
@@ -140,6 +183,13 @@ public class HomeActivity extends Activity {
         pillSettings.setContentDescription(getString(R.string.mein_settings));
         pillSettings.setPaddingRelative(dp(9), 0, 0, 0);
         pillSettings.setOnClickListener(v -> showSettingsMenu());
+        for (PillView p : new PillView[]{pillInputs, pillNetwork, pillSettings}) {
+            p.setOnFocusChangeListener((v, has) -> {
+                if (has) lastPill = (PillView) v;
+            });
+        }
+        // Enden der Pillenreihe fallen nicht durch.
+        pillSettings.setOnKeyListener((v, k, e) -> e.getAction() == KeyEvent.ACTION_DOWN && k == KeyEvent.KEYCODE_DPAD_RIGHT);
         pills.addView(pillInputs, pillParams(ViewGroup.LayoutParams.WRAP_CONTENT, 0));
         pills.addView(pillNetwork, pillParams(ViewGroup.LayoutParams.WRAP_CONTENT, 6));
         pills.addView(pillSettings, pillParams(dp(32), 6));
@@ -203,6 +253,10 @@ public class HomeActivity extends Activity {
         worker.execute(() -> {
             List<Apps.App> dock = Apps.dock(this);
             runOnUiThread(() -> showDock(dock));
+            List<Apps.App> all = Apps.all(this);
+            runOnUiThread(() -> {
+                if (!isDestroyed()) grid.setApps(all);
+            });
         });
     }
 
@@ -224,6 +278,7 @@ public class HomeActivity extends Activity {
         all.setContent(null, getDrawable(R.drawable.mein_ic_apps), getString(R.string.mein_all_apps),
                 palette.fallbackContainer(n), palette.onFallbackContainer(n));
         all.setOnClickListener(v -> showAllApps());
+        grid.configure(dock.size() + 1, appRow.tileWidth(), appRow.tileHeight(), this::launch, this::closeAllApps);
         if (hadFocus || getCurrentFocus() == null || getCurrentFocus() == pillInputs) appRow.focusRemembered();
     }
 
@@ -255,8 +310,97 @@ public class HomeActivity extends Activity {
         if (app != null) launch(app); else Toast.makeText(this, R.string.mein_not_available, Toast.LENGTH_SHORT).show();
     }
 
-    /** Schritt 5: das „Alle Apps“-Raster. */
+    // ---- Navigation (DESIGN.md Abschnitt 7) ---------------------------------------------------------
+
+    private enum Level { PILLS, BANNER, ROW, GRID, OTHER }
+
+    private Level levelOf(View focused) {
+        for (View v = focused; v != null; v = v.getParent() instanceof View ? (View) v.getParent() : null) {
+            if (v == gridPage) return Level.GRID;
+            if (v == banner) return Level.BANNER;
+            if (v == appRow) return Level.ROW;
+            if (v == pillInputs || v == pillNetwork || v == pillSettings) return Level.PILLS;
+        }
+        return Level.OTHER;
+    }
+
+    /** Hoch/Runter springt genau eine Ebene, auf das dort zuletzt fokussierte Element. */
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        int key = event.getKeyCode();
+        if (event.getAction() == KeyEvent.ACTION_DOWN
+                && (key == KeyEvent.KEYCODE_DPAD_UP || key == KeyEvent.KEYCODE_DPAD_DOWN)) {
+            Level level = levelOf(getCurrentFocus());
+            boolean up = key == KeyEvent.KEYCODE_DPAD_UP;
+            switch (level) {
+                case PILLS:
+                    if (!up) banner.focusRemembered();
+                    return true;
+                case BANNER:
+                    if (up) focusPills(); else appRow.focusRemembered();
+                    return true;
+                case ROW:
+                    if (up) banner.focusRemembered(); else showAllApps();
+                    return true;
+                case GRID:
+                    break;   // das Raster regelt Hoch aus der ersten Reihe und sein Ende selbst
+                default:
+                    if (getCurrentFocus() == null) {
+                        appRow.focusRemembered();
+                        return true;
+                    }
+            }
+        }
+        if (event.getAction() == KeyEvent.ACTION_UP && key == KeyEvent.KEYCODE_BACK && page > 0.5f) {
+            closeAllApps();
+            return true;
+        }
+        if (key == KeyEvent.KEYCODE_BACK && page > 0.5f) return true;
+        return super.dispatchKeyEvent(event);
+    }
+
+    private void focusPills() {
+        PillView p = lastPill != null && lastPill.getVisibility() == View.VISIBLE ? lastPill
+                : pillInputs.getVisibility() == View.VISIBLE ? pillInputs : pillNetwork;
+        p.requestFocus();
+    }
+
+    /** Runter aus der App-Reihe (oder „Alle Apps“): das Raster fährt von unten herein. */
     private void showAllApps() {
+        gridPage.setVisibility(View.VISIBLE);
+        animatePage(1f);
+        grid.focusRemembered();
+    }
+
+    private void closeAllApps() {
+        animatePage(0f);
+        appRow.focusRemembered();
+    }
+
+    private void animatePage(float target) {
+        if (pageSpring == null) {
+            pageSpring = new SpringAnimation(this, PAGE);
+            pageSpring.setSpring(new SpringForce().setDampingRatio(Springs.DEFAULT_SPATIAL[0])
+                    .setStiffness(Springs.DEFAULT_SPATIAL[1]));
+            pageSpring.addEndListener((anim, canceled, value, velocity) -> {
+                if (!canceled && value < 0.01f) gridPage.setVisibility(View.INVISIBLE);
+            });
+        }
+        if (Springs.off(this)) {
+            pageSpring.cancel();
+            PAGE.setValue(this, target);
+            if (target == 0f) gridPage.setVisibility(View.INVISIBLE);
+            return;
+        }
+        pageSpring.getSpring().setFinalPosition(target);
+        pageSpring.start();
+    }
+
+    /** Nur Translation, kein neues Layout: der Startbildschirm fährt nach oben, das Raster folgt. */
+    private void applyPage() {
+        float h = root.getHeight();
+        home.setTranslationY(-page * h);
+        gridPage.setTranslationY((1f - page) * h);
     }
 
     // ---- Menüs ----------------------------------------------------------------------------------------
@@ -288,7 +432,15 @@ public class HomeActivity extends Activity {
 
     /** Die Tasten-Dienste und Skripte des Originals schicken diese Actions an .MainActivity (jetzt der Alias). */
     private void handleIntent(Intent intent) {
-        if (intent == null || intent.getAction() == null) return;
+        if (intent == null) return;
+        if (intent.hasCategory(Intent.CATEGORY_HOME) && page > 0f) {
+            // Home-Taste im Raster: zurück zum Startbildschirm, Fokus auf die erste Dock-App.
+            animatePage(0f);
+            grid.resetMemory();
+            appRow.resetMemory();
+            appRow.focusRemembered();
+        }
+        if (intent.getAction() == null) return;
         if (MeinBridge.ACTION_VIEW_INPUTS.equals(intent.getAction())) {
             root.post(this::showInputs);
         } else if (MeinBridge.ACTION_LAUNCHER_SETTINGS.equals(intent.getAction())) {
@@ -351,6 +503,7 @@ public class HomeActivity extends Activity {
     @Override
     protected void onDestroy() {
         worker.shutdownNow();
+        unregisterReceiver(packagesChanged);
         super.onDestroy();
     }
 

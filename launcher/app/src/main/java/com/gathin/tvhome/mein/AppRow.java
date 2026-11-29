@@ -71,6 +71,10 @@ final class AppRow extends LinearLayout {
                 Ui.dp(getContext(), 8) + Math.round(tileHeight * 0.04f);
     }
 
+    int tileWidth() {
+        return tileWidth;
+    }
+
     int tileHeight() {
         return tileHeight;
     }
