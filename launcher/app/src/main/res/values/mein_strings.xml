@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- mein-launcher: Texte der neuen Oberfläche (deutsch). -->
+<resources>
+    <string name="mein_greeting_morning">Guten Morgen</string>
+    <string name="mein_greeting_day">Guten Tag</string>
+    <string name="mein_greeting_evening">Guten Abend</string>
+    <string name="mein_inputs">Eingänge</string>
+    <string name="mein_lan">LAN verbunden</string>
+    <string name="mein_wifi">WLAN verbunden</string>
+    <string name="mein_offline">Offline</string>
+    <string name="mein_no_internet">Kein Internet</string>
+    <string name="mein_settings">Einstellungen</string>
+    <string name="mein_tv_settings">Einstellungen des Fernsehers</string>
+    <string name="mein_launcher_settings">Launcher-Einstellungen</string>
+    <string name="mein_live_tv">Live-TV (Antenne)</string>
+    <string name="mein_connected">verbunden</string>
+    <string name="mein_not_connected">kein Gerät</string>
+    <string name="mein_no_inputs">Keine Eingänge gefunden</string>
+    <string name="mein_not_available">Auf diesem TV nicht verfügbar</string>
+</resources>

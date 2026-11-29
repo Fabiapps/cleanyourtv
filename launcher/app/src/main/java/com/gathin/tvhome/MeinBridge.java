@@ -43,6 +43,11 @@ public final class MeinBridge {
         return InputSources.mapped(mappings, inputId);
     }
 
+    /** Der in den TV-Einstellungen vergebene Eingangsname, aufgeräumt wie im Original (null, wenn keiner). */
+    public static String tidyInputName(CharSequence raw) {
+        return InputNames.tidy(raw);
+    }
+
     public static boolean inputActionIsComponent(String inputAction) {
         return InputSources.isComponent(inputAction);
     }
