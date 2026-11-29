@@ -53,7 +53,7 @@ public class MeinSettingsActivity extends Activity {
         });
         bannerValue = screen.row(0, "Banner-Glas", "", v -> {
             float t = settings.bannerTint();
-            settings.setBannerTint(t > 0.5f ? 0.40f : t > 0.3f ? 0.25f : 0.55f);
+            settings.setBannerTint(t > 0.5f ? 0.40f : t > 0.3f ? 0.25f : t > 0.15f ? 0.10f : 0.55f);
             settings.bump();
             updateValues();
         });
@@ -79,7 +79,8 @@ public class MeinSettingsActivity extends Activity {
                 : MeinSettings.VARIANT_FIDELITY.equals(v) ? "Bildtreu (Fidelity)" : "Satt (Vibrant)");
         glassValue.setText(settings.glassOn() ? "Selektiv" : "Aus");
         float t = settings.bannerTint();
-        bannerValue.setText(t > 0.5f ? "Dezent (55 %)" : t > 0.3f ? "Mittel (40 %)" : "Klar (25 %)");
+        bannerValue.setText(t > 0.5f ? "Dezent (55 %)" : t > 0.3f ? "Mittel (40 %)" : t > 0.15f ? "Klar (25 %)"
+                : "Fast klar (10 %)");
         portraitValue.setText(settings.portraitFit() ? "Ganz zeigen" : "Zuschneiden");
         haValue.setText(new HaConfig(this).configured() ? "eingerichtet" : "nicht eingerichtet");
     }

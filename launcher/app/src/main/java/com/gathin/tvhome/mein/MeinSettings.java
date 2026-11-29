@@ -36,7 +36,8 @@ final class MeinSettings {
         prefs.edit().putString("glass", on ? GLASS_SELECTIVE : GLASS_OFF).apply();
     }
 
-    /** Deckkraft der Glas-Tönung des Banners: 0,55 (Dezent, DESIGN.md), 0,40 (Mittel, Standard), 0,25 (Klar). */
+    /** Deckkraft der Glas-Tönung des Banners: 0,55 (Dezent, DESIGN.md), 0,40 (Mittel, Standard), 0,25 (Klar),
+     *  0,10 (Fast klar). */
     float bannerTint() {
         return prefs.getFloat("banner_tint", 0.40f);
     }
