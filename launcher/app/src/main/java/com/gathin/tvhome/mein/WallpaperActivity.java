@@ -1,13 +1,8 @@
 package com.gathin.tvhome.mein;
 
 import android.app.Activity;
-import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
-import android.net.ConnectivityManager;
-import android.net.LinkAddress;
-import android.net.LinkProperties;
-import android.net.Network;
 import android.os.Bundle;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -16,21 +11,13 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-import com.google.zxing.BarcodeFormat;
-import com.google.zxing.EncodeHintType;
-import com.google.zxing.WriterException;
-import com.google.zxing.common.BitMatrix;
-import com.google.zxing.qrcode.QRCodeWriter;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
-import java.net.Inet4Address;
 import java.net.InetAddress;
 import java.nio.charset.StandardCharsets;
-import java.util.EnumMap;
-import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -105,7 +92,7 @@ public class WallpaperActivity extends Activity implements UploadServer.Listener
     protected void onStart() {
         super.onStart();
         if (done) return;
-        InetAddress address = lanAddress();
+        InetAddress address = QrCode.lanAddress(this);
         if (address == null) {
             status.setText("Kein Netzwerk: der Fernseher braucht LAN oder WLAN.");
             return;
@@ -118,7 +105,7 @@ public class WallpaperActivity extends Activity implements UploadServer.Listener
             String url = "http://" + address.getHostAddress() + ":" + port + "/";
             urlView.setText(url);
             pinView.setText(server.pin());
-            qr.setImageBitmap(qrCode(url, Ui.dp(this, 170)));
+            qr.setImageBitmap(QrCode.bitmap(url, Ui.dp(this, 170)));
             status.setText("Wartet auf ein Foto …");
         } catch (IOException e) {
             status.setText("Upload-Server ließ sich nicht starten.");
@@ -171,18 +158,6 @@ public class WallpaperActivity extends Activity implements UploadServer.Listener
         runOnUiThread(() -> status.setText("Zu viele falsche PINs. Bitte diesen Bildschirm neu öffnen."));
     }
 
-    /** Die IPv4-Adresse des TVs im aktiven Netz (LAN oder WLAN). */
-    private InetAddress lanAddress() {
-        ConnectivityManager cm = getSystemService(ConnectivityManager.class);
-        Network net = cm != null ? cm.getActiveNetwork() : null;
-        LinkProperties lp = net != null ? cm.getLinkProperties(net) : null;
-        if (lp == null) return null;
-        for (LinkAddress la : lp.getLinkAddresses()) {
-            InetAddress a = la.getAddress();
-            if (a instanceof Inet4Address && !a.isLoopbackAddress() && UploadServer.isLocal(a)) return a;
-        }
-        return null;
-    }
 
     private String page(boolean fit) {
         try (InputStream in = getAssets().open("mein/upload.html")) {
@@ -195,18 +170,4 @@ public class WallpaperActivity extends Activity implements UploadServer.Listener
         }
     }
 
-    private static Bitmap qrCode(String text, int size) {
-        try {
-            Map<EncodeHintType, Object> hints = new EnumMap<>(EncodeHintType.class);
-            hints.put(EncodeHintType.MARGIN, 0);
-            BitMatrix m = new QRCodeWriter().encode(text, BarcodeFormat.QR_CODE, size, size, hints);
-            int[] px = new int[size * size];
-            for (int y = 0; y < size; y++) {
-                for (int x = 0; x < size; x++) px[y * size + x] = m.get(x, y) ? Color.BLACK : Color.WHITE;
-            }
-            return Bitmap.createBitmap(px, size, size, Bitmap.Config.ARGB_8888);
-        } catch (WriterException e) {
-            return null;
-        }
-    }
 }

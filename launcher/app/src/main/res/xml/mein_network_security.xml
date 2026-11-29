@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- mein-launcher: Home Assistant läuft im Heimnetz meist ohne TLS (http://…:8123). HaClient lässt nur Adressen im
+     lokalen Netz zu (HaClient.checkLocal); andere Verbindungen baut der Launcher nicht auf. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

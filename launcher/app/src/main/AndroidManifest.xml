@@ -78,7 +78,8 @@
         android:banner="@drawable/banner"
         android:theme="@style/Theme.TvHome"
         android:allowBackup="false"
-        android:localeConfig="@xml/locales_config">
+        android:localeConfig="@xml/locales_config"
+        android:networkSecurityConfig="@xml/mein_network_security">
 
         <!-- mein-launcher: die neue Oberfläche ist mein.HomeActivity. .MainActivity bleibt als Alias darauf stehen,
              damit die Skripte (am start -n .../.MainActivity, set-home-activity) und die Tasten-Dienste, die
@@ -103,6 +104,12 @@
             android:theme="@style/Theme.MeinHome" />
         <activity
             android:name=".mein.WallpaperActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:screenOrientation="landscape"
+            android:theme="@style/Theme.MeinHome" />
+        <activity
+            android:name=".mein.HaSetupActivity"
             android:exported="false"
             android:excludeFromRecents="true"
             android:screenOrientation="landscape"

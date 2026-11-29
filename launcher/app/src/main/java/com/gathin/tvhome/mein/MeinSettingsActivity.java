@@ -16,7 +16,7 @@ import java.util.concurrent.Executors;
 public class MeinSettingsActivity extends Activity {
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private MeinSettings settings;
-    private TextView variantValue, glassValue, portraitValue;
+    private TextView variantValue, glassValue, portraitValue, haValue;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -51,6 +51,14 @@ public class MeinSettingsActivity extends Activity {
             settings.bump();
             updateValues();
         });
+        haValue = screen.row(R.drawable.mein_ic_home, "Home Assistant", "",
+                v -> startActivity(new Intent(this, HaSetupActivity.class)));
+        screen.row(0, "Home Assistant entfernen", null, v -> {
+            new HaConfig(this).clear();
+            settings.bump();
+            updateValues();
+            Toast.makeText(this, "Home-Assistant-Einstellungen gelöscht", Toast.LENGTH_SHORT).show();
+        });
         screen.row(R.drawable.mein_ic_apps, "Dock anpassen", null,
                 v -> startActivity(new Intent(this, DockEditorActivity.class)));
         screen.row(R.drawable.ic_home_settings, "Weitere Einstellungen (Original)", null,
@@ -65,6 +73,13 @@ public class MeinSettingsActivity extends Activity {
                 : MeinSettings.VARIANT_FIDELITY.equals(v) ? "Bildtreu (Fidelity)" : "Satt (Vibrant)");
         glassValue.setText(settings.glassOn() ? "Selektiv" : "Aus");
         portraitValue.setText(settings.portraitFit() ? "Ganz zeigen" : "Zuschneiden");
+        haValue.setText(new HaConfig(this).configured() ? "eingerichtet" : "nicht eingerichtet");
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (haValue != null) updateValues();
     }
 
     @Override

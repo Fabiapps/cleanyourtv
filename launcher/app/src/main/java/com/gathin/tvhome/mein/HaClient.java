@@ -1,0 +1,193 @@
+package com.gathin.tvhome.mein;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.InetAddress;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.text.DecimalFormat;
+import java.text.DecimalFormatSymbols;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
+/**
+ * Home-Assistant-REST (nur aus Hintergrund-Threads aufrufen): Verbindung prüfen, Szene auslösen, Zustände lesen.
+ * Nur lokale Adressen (privates Netz, Link-local, .local-Name, der auf eine solche Adresse zeigt). Kurze Timeouts,
+ * kein Polling: der Startbildschirm fragt nur in onResume. Der Token erscheint in keiner Meldung und keinem Log.
+ */
+final class HaClient {
+    static final class HaException extends Exception {
+        HaException(String message) {
+            super(message);
+        }
+    }
+
+    private final String base, token;
+
+    HaClient(String url, String token) {
+        this.base = normalize(url);
+        this.token = token;
+    }
+
+    /** „http://host:8123“ ohne Schrägstrich am Ende; ohne Schema wird http:// ergänzt. */
+    static String normalize(String url) {
+        String u = url == null ? "" : url.trim();
+        if (!u.isEmpty() && !u.matches("(?i)^https?://.*")) u = "http://" + u;
+        while (u.endsWith("/")) u = u.substring(0, u.length() - 1);
+        return u;
+    }
+
+    /** Prüft, dass die URL ins lokale Netz zeigt (löst den Namen auf). Fehlertext oder null. */
+    static String checkLocal(String url) {
+        try {
+            URL u = new URL(normalize(url));
+            if (!"http".equals(u.getProtocol()) && !"https".equals(u.getProtocol())) return "Nur http:// oder https://";
+            for (InetAddress a : InetAddress.getAllByName(u.getHost())) {
+                if (!UploadServer.isLocal(a)) return "Die Adresse liegt nicht im lokalen Netz.";
+            }
+            return null;
+        } catch (IOException e) {
+            return "Adresse nicht auflösbar oder ungültig.";
+        }
+    }
+
+    /** GET /api/ muss mit 200 antworten. */
+    void ping() throws HaException {
+        request("GET", "/api/", null);
+    }
+
+    void turnOnScene(String entity) throws HaException {
+        try {
+            request("POST", "/api/services/scene/turn_on", new JSONObject().put("entity_id", entity).toString());
+        } catch (JSONException e) {
+            throw new HaException("Interner Fehler");
+        }
+    }
+
+    /** Alle Zustände: entity_id → Zustandsobjekt. */
+    Map<String, JSONObject> states() throws HaException {
+        String body = request("GET", "/api/states", null);
+        Map<String, JSONObject> out = new HashMap<>();
+        try {
+            JSONArray a = new JSONArray(body);
+            for (int i = 0; i < a.length(); i++) {
+                JSONObject o = a.getJSONObject(i);
+                out.put(o.optString("entity_id"), o);
+            }
+        } catch (JSONException e) {
+            throw new HaException("Antwort von Home Assistant nicht lesbar");
+        }
+        return out;
+    }
+
+    private String request(String method, String path, String json) throws HaException {
+        HttpURLConnection c = null;
+        try {
+            c = (HttpURLConnection) new URL(base + path).openConnection();
+            c.setConnectTimeout(3000);
+            c.setReadTimeout(5000);
+            c.setRequestMethod(method);
+            c.setInstanceFollowRedirects(false);
+            c.setRequestProperty("Authorization", "Bearer " + token);
+            c.setRequestProperty("Accept", "application/json");
+            if (json != null) {
+                c.setDoOutput(true);
+                c.setRequestProperty("Content-Type", "application/json");
+                try (OutputStream out = c.getOutputStream()) {
+                    out.write(json.getBytes(StandardCharsets.UTF_8));
+                }
+            }
+            int code = c.getResponseCode();
+            if (code == 401 || code == 403) throw new HaException("Token wird von Home Assistant abgelehnt.");
+            if (code == 404) throw new HaException("Nicht gefunden (falsche Entity oder Adresse?).");
+            if (code < 200 || code >= 300) throw new HaException("Home Assistant antwortet mit Fehler " + code + ".");
+            try (InputStream in = c.getInputStream()) {
+                ByteArrayOutputStream b = new ByteArrayOutputStream();
+                byte[] buf = new byte[16 * 1024];
+                for (int n; (n = in.read(buf)) > 0; ) {
+                    b.write(buf, 0, n);
+                    if (b.size() > 8 * 1024 * 1024) throw new HaException("Antwort zu groß");
+                }
+                return b.toString(StandardCharsets.UTF_8.name());
+            }
+        } catch (IOException e) {
+            throw new HaException("Home Assistant nicht erreichbar.");
+        } finally {
+            if (c != null) c.disconnect();
+        }
+    }
+
+    // ---- Status-Chips -----------------------------------------------------------------------------------
+
+    /**
+     * Text eines Chips. Entity „light.*“ (Domain + .*): Anzahl eingeschalteter Entities, z. B. „2 Lichter an“.
+     * Sensor: „Bezeichnung Wert Einheit“ („Wohnzimmer 21 °C“). Fenster/Tür-Sensor: „Bezeichnung offen/zu“.
+     * Klima: aktuelle Temperatur. Unbekannt oder nicht erreichbar: null (Chip wird ausgelassen).
+     */
+    static String chipText(HaConfig.Chip chip, Map<String, JSONObject> states) {
+        String label = chip.label.isEmpty() ? "" : chip.label;
+        if (chip.entity.endsWith(".*")) {
+            String domain = chip.entity.substring(0, chip.entity.length() - 1);
+            int on = 0;
+            for (Map.Entry<String, JSONObject> e : states.entrySet()) {
+                if (e.getKey().startsWith(domain) && "on".equals(e.getValue().optString("state"))) on++;
+            }
+            return (on + " " + label).trim();
+        }
+        JSONObject s = states.get(chip.entity);
+        if (s == null) return null;
+        String state = s.optString("state");
+        if ("unavailable".equals(state) || "unknown".equals(state)) return null;
+        JSONObject attr = s.optJSONObject("attributes");
+        if (attr == null) attr = new JSONObject();
+        String value;
+        if (chip.entity.startsWith("binary_sensor.")) {
+            String dc = attr.optString("device_class");
+            boolean opening = dc.equals("window") || dc.equals("door") || dc.equals("opening") || dc.equals("garage_door");
+            value = "on".equals(state) ? (opening ? "offen" : "an") : (opening ? "zu" : "aus");
+        } else if (chip.entity.startsWith("climate.")) {
+            double t = attr.optDouble("current_temperature", Double.NaN);
+            if (Double.isNaN(t)) return null;
+            value = number(t) + " °C";
+        } else {
+            String unit = attr.optString("unit_of_measurement");
+            try {
+                value = number(Double.parseDouble(state)) + (unit.isEmpty() ? "" : " " + unit);
+            } catch (NumberFormatException e) {
+                value = state;
+            }
+        }
+        return (label + " " + value).trim();
+    }
+
+    private static String number(double v) {
+        DecimalFormat f = new DecimalFormat("0.#", DecimalFormatSymbols.getInstance(Locale.GERMANY));
+        return f.format(v);
+    }
+
+    /** Die zuletzt aktivierte der konfigurierten Szenen (Zustand einer Szene = Zeitstempel der letzten Aktivierung). */
+    static int latestScene(List<HaConfig.Scene> scenes, Map<String, JSONObject> states) {
+        int best = -1;
+        String bestTime = "";
+        for (int i = 0; i < scenes.size(); i++) {
+            JSONObject s = states.get(scenes.get(i).entity);
+            if (s == null) continue;
+            String t = s.optString("state");
+            // ISO-8601 in UTC: lexikalisch vergleichbar.
+            if (t.length() >= 19 && Character.isDigit(t.charAt(0)) && t.compareTo(bestTime) > 0) {
+                bestTime = t;
+                best = i;
+            }
+        }
+        return best;
+    }
+}

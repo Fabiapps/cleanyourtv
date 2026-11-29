@@ -37,6 +37,33 @@ final class UploadServer {
         void onLocked();
     }
 
+    /** Antwort einer Api-Route; stop beendet den Server nach dem Senden. */
+    static final class Reply {
+        final int code;
+        final String type, body;
+        final boolean stop;
+
+        Reply(int code, String type, String body, boolean stop) {
+            this.code = code;
+            this.type = type;
+            this.body = body;
+            this.stop = stop;
+        }
+    }
+
+    /** Weitere Routen (PIN schon geprüft, Body höchstens 64 KB, UTF-8). null = nicht gefunden. */
+    interface Api {
+        Reply handle(String method, String path, String body);
+    }
+
+    private static final int MAX_API_BODY = 64 * 1024;
+    private Api api;
+
+    UploadServer api(Api api) {
+        this.api = api;
+        return this;
+    }
+
     private static final String TAG = "MeinUpload";
     private static final int MAX_HEADER = 16 * 1024;
     private static final int MAX_FAILED_PINS = 5;
@@ -125,7 +152,8 @@ final class UploadServer {
             return;
         }
         boolean check = "POST".equals(method) && "/check".equals(path);
-        if (!check && (!"POST".equals(method) || !"/upload".equals(path))) {
+        boolean upload = target != null && "POST".equals(method) && "/upload".equals(path);
+        if (!check && !upload && api == null) {
             respond(out, 404, "text/plain", "Nicht gefunden");
             return;
         }
@@ -143,6 +171,33 @@ final class UploadServer {
         if (check) {
             // PIN vorab prüfen, ohne Datei: so sieht das Handy „PIN falsch“, statt dass ein laufender Upload abbricht.
             respond(out, 200, "text/plain", "OK");
+            return;
+        }
+        if (!upload) {
+            int len;
+            try {
+                len = Integer.parseInt(headers.getOrDefault("content-length", "0"));
+            } catch (NumberFormatException e) {
+                len = -1;
+            }
+            if (len < 0 || len > MAX_API_BODY) {
+                respond(out, 413, "text/plain", "Anfrage zu groß");
+                return;
+            }
+            byte[] body = new byte[len];
+            int got = 0;
+            while (got < len) {
+                int n = in.read(body, got, len - got);
+                if (n < 0) break;
+                got += n;
+            }
+            Reply r = api.handle(method, path, new String(body, 0, got, StandardCharsets.UTF_8));
+            if (r == null) {
+                respond(out, 404, "text/plain", "Nicht gefunden");
+                return;
+            }
+            respond(out, r.code, r.type, r.body);
+            if (r.stop) stop();
             return;
         }
         long length;
@@ -205,6 +260,7 @@ final class UploadServer {
     private static void respond(OutputStream out, int code, String type, String body) throws IOException {
         byte[] data = body.getBytes(StandardCharsets.UTF_8);
         String status = code == 200 ? "OK" : code == 404 ? "Not Found" : code == 403 ? "Forbidden"
+                : code == 502 ? "Bad Gateway"
                 : code == 413 ? "Payload Too Large" : code == 411 ? "Length Required" : "Bad Request";
         String head = "HTTP/1.1 " + code + " " + status + "\r\nContent-Type: " + type + "\r\nContent-Length: "
                 + data.length + "\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n";
