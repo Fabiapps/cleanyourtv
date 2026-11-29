@@ -49,6 +49,7 @@ public class HomeActivity extends Activity {
     private WallpaperStore store;
     private MeinSettings settings;
     private long shownWallpaper = -1;
+    private long seenSettings;
     private Bitmap wallpaperBitmap, glassBitmap;
     /** Überblendung zwischen zwei Paletten (slowEffects); palette ist der Zwischenstand, den alle lesen. */
     private final Palette fromPalette = new Palette(), toPalette = new Palette();
@@ -606,6 +607,14 @@ public class HomeActivity extends Activity {
         MeinBridge.setHomeInFront(true);
         updateLast();
         refreshWallpaper();
+        // Dock im Launcher geändert: neu laden (Fokus auf die erste Dock-App).
+        if (settings.revision() != seenSettings) {
+            if (seenSettings != 0) {
+                appRow.resetMemory();
+                loadApps();
+            }
+            seenSettings = settings.revision();
+        }
     }
 
     @Override

@@ -37,6 +37,7 @@ public class PillView extends TextView {
     private float focusScale = 1.06f;
     private Drawable icon;
     private int iconSize;
+    private boolean tintIcon = true;
     private Glass glass;
 
     static final FloatPropertyCompat<PillView> START_RADIUS = new FloatPropertyCompat<PillView>("startRadius") {
@@ -79,7 +80,6 @@ public class PillView extends TextView {
         style = FILLED;
         fill.setColor(background);
         setTextColor(foreground);
-        if (icon != null) icon.setTint(foreground);
         invalidate();
         return this;
     }
@@ -99,11 +99,17 @@ public class PillView extends TextView {
         return this;
     }
 
+    /** App-Icon in Originalfarben (ohne Einfärbung). */
+    public PillView appIcon(Drawable d, float sizeDp, float gapDp) {
+        tintIcon = false;
+        return icon(d, sizeDp, gapDp);
+    }
+
     public PillView icon(Drawable d, float sizeDp, float gapDp) {
         icon = d == null ? null : d.mutate();
         iconSize = Ui.dp(getContext(), sizeDp);
         if (icon != null) {
-            icon.setTint(getCurrentTextColor());
+            if (tintIcon) icon.setTint(getCurrentTextColor());
             icon.setBounds(0, 0, iconSize, iconSize);
         }
         setCompoundDrawablesRelative(icon, null, null, null);
@@ -141,7 +147,7 @@ public class PillView extends TextView {
     @Override
     public void setTextColor(int color) {
         super.setTextColor(color);
-        if (icon != null) icon.setTint(color);
+        if (icon != null && tintIcon) icon.setTint(color);
     }
 
     @Override

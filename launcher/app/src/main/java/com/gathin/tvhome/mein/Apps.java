@@ -40,10 +40,15 @@ final class Apps {
     private Apps() {
     }
 
-    /** Die installierten Dock-Apps in der Reihenfolge aus config.xml; fehlende werden übersprungen. */
+    /**
+     * Die installierten Dock-Apps: das im Launcher geänderte Dock (MeinSettings), sonst dock_apps aus config.xml.
+     * Fehlende werden übersprungen.
+     */
     static List<App> dock(Context ctx) {
         List<App> out = new ArrayList<>();
-        for (String pkg : ctx.getResources().getStringArray(R.array.dock_apps)) {
+        List<String> saved = new MeinSettings(ctx).dock();
+        List<String> pkgs = saved != null ? saved : Arrays.asList(ctx.getResources().getStringArray(R.array.dock_apps));
+        for (String pkg : pkgs) {
             App a = load(ctx, pkg);
             if (a != null) out.add(a);
         }

@@ -4,7 +4,6 @@ import android.content.Context;
 import android.content.SharedPreferences;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 
 /** Die Einstellungen der neuen Oberfläche (Phase 2): Schema-Variante, Glas, Hochkant-Fotos, Dock. */
@@ -57,10 +56,6 @@ final class MeinSettings {
 
     void setDock(List<String> pkgs) {
         prefs.edit().putString("dock", pkgs == null ? null : String.join(",", pkgs)).apply();
-    }
-
-    static List<String> list(String... items) {
-        return new ArrayList<>(Arrays.asList(items));
     }
 
     /** Ändert sich bei jeder Einstellung, damit der Startbildschirm in onResume neu anwendet. */
