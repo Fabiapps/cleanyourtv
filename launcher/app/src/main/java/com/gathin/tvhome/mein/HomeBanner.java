@@ -154,6 +154,7 @@ final class HomeBanner extends GlassPanel {
     /** Szene auswählen: volle Pille in primary, die anderen außen rund und innen 6 dp (fastSpatial). */
     private void select(int index, boolean animate) {
         selected = index;
+        icon.setShape(index, animate);
         sceneLine.setText("Szene: " + SCENES[index]);
         float full = PillView.FULL, inner = Ui.dpf(getContext(), 6);
         for (int i = 0; i < sceneButtons.size(); i++) {
