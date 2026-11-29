@@ -380,8 +380,10 @@ public class HomeKeyService extends AccessibilityService {
     }
 
     private boolean isOwnHome(CharSequence pkg, CharSequence cls) {
+        // mein-launcher: .MainActivity ist ein Alias auf mein.HomeActivity; deren Fenster melden die echte Klasse.
         return pkg != null && cls != null && getPackageName().contentEquals(pkg)
-                && MainActivity.class.getName().contentEquals(cls);
+                && (MainActivity.class.getName().contentEquals(cls)
+                        || "com.gathin.tvhome.mein.HomeActivity".contentEquals(cls));
     }
 
     /** stock_home_redirect: how long after a redirect the helper looks again, and how many times at most. */
