@@ -64,7 +64,8 @@ final class HomeBanner extends GlassPanel {
         LinearLayout titles = new LinearLayout(ctx);
         titles.setOrientation(VERTICAL);
         title = text("Zuhause", 20, 700, palette.onSurface);
-        titles.addView(title);
+        // wrap_content: mit dem Standard match_parent nahm der Titel die Breite der Szenenzeile an („Zuhau“).
+        titles.addView(title, wrap());
         sceneLine = text("", 11, 500, palette.onSurfaceVariant);
         LayoutParams slp = wrap();
         slp.topMargin = dp(2);
