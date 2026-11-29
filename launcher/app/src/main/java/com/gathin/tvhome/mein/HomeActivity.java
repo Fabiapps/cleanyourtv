@@ -30,11 +30,16 @@ import com.gathin.tvhome.MeinBridge;
 import com.gathin.tvhome.R;
 
 import java.util.Calendar;
+import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.Date;
 import java.util.Locale;
 
 /** mein-launcher: der neue Startbildschirm nach DESIGN.md. */
 public class HomeActivity extends Activity {
+    static final String PREFS = "mein_home";
+    static final String PREF_LAST_PKG = "last_pkg";
     private final Palette palette = new Palette();
     private Glass glass;
     private FrameLayout root;
@@ -42,6 +47,8 @@ public class HomeActivity extends Activity {
     private PillView pillInputs, pillNetwork, pillSettings;
     private InputsMenu inputs;
     private int networkIcon;
+    private AppRow appRow;
+    private final ExecutorService worker = Executors.newSingleThreadExecutor();
 
     private final BroadcastReceiver timeTick = new BroadcastReceiver() {
         @Override
@@ -78,7 +85,13 @@ public class HomeActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT));
         home.addView(buildHeader(), new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT));
+        // Freiraum: das Wallpaper bleibt sichtbar (DESIGN.md: bewusst nicht füllen).
+        home.addView(new View(this), new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        appRow = new AppRow(this);
+        home.addView(appRow, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
         setContentView(root);
+        loadApps();
         handleIntent(getIntent());
     }
 
@@ -179,6 +192,50 @@ public class HomeActivity extends Activity {
         }
     }
 
+    // ---- App-Reihe ------------------------------------------------------------------------------------
+
+    private void loadApps() {
+        worker.execute(() -> {
+            List<Apps.App> dock = Apps.dock(this);
+            runOnUiThread(() -> showDock(dock));
+        });
+    }
+
+    private void showDock(List<Apps.App> dock) {
+        if (isDestroyed()) return;
+        boolean hadFocus = appRow.hasFocusedTile();
+        appRow.clear();
+        int contentWidth = getResources().getDisplayMetrics().widthPixels - 2 * dp(48);
+        appRow.layoutFor(contentWidth, dock.size() + 1);
+        for (int i = 0; i < dock.size(); i++) {
+            Apps.App app = dock.get(i);
+            TileView t = appRow.add(i);
+            t.setContent(app.banner, app.icon, app.label, palette.fallbackContainer(i), palette.onFallbackContainer(i));
+            t.setOnClickListener(v -> launch(app));
+        }
+        int n = dock.size();
+        TileView all = appRow.add(n);
+        all.setTintIcon(true);
+        all.setContent(null, getDrawable(R.drawable.mein_ic_apps), getString(R.string.mein_all_apps),
+                palette.fallbackContainer(n), palette.onFallbackContainer(n));
+        all.setOnClickListener(v -> showAllApps());
+        if (hadFocus || getCurrentFocus() == null || getCurrentFocus() == pillInputs) appRow.focusRemembered();
+    }
+
+    private void launch(Apps.App app) {
+        try {
+            startActivity(new Intent(app.launch).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            MeinBridge.recordOpened(this, app.pkg);
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString(PREF_LAST_PKG, app.pkg).apply();
+        } catch (ActivityNotFoundException | SecurityException e) {
+            Toast.makeText(this, R.string.mein_not_available, Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    /** Schritt 5: das „Alle Apps“-Raster. */
+    private void showAllApps() {
+    }
+
     // ---- Menüs ----------------------------------------------------------------------------------------
 
     private void showInputs() {
@@ -265,6 +322,12 @@ public class HomeActivity extends Activity {
     protected void onPause() {
         MeinBridge.setHomeInFront(false);
         super.onPause();
+    }
+
+    @Override
+    protected void onDestroy() {
+        worker.shutdownNow();
+        super.onDestroy();
     }
 
     private int dp(float v) {
