@@ -88,6 +88,9 @@ public class HomeActivity extends Activity {
         }
     };
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
+    /** Home Assistant getrennt, damit eine Szene nicht hinter dem Laden der Apps wartet. */
+    private final ExecutorService haWorker = Executors.newSingleThreadExecutor();
+    private String shownScenes;
 
     private final BroadcastReceiver timeTick = new BroadcastReceiver() {
         @Override
@@ -129,7 +132,10 @@ public class HomeActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT));
         home.addView(buildHeader(), new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT));
-        banner = new HomeBanner(this, palette, glass, this::openLast);
+        banner = new HomeBanner(this, palette, glass, new HomeBanner.Listener() {
+            @Override public void onOpenLast() { openLast(); }
+            @Override public void onScene(int index) { triggerScene(index); }
+        });
         LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(180));
         blp.topMargin = dp(20);
         home.addView(banner, blp);
@@ -329,6 +335,83 @@ public class HomeActivity extends Activity {
         if (app != null) launch(app); else Toast.makeText(this, R.string.mein_not_available, Toast.LENGTH_SHORT).show();
     }
 
+    // ---- Home Assistant (AUFTRAG.md Phase 3) ----------------------------------------------------------
+
+    /**
+     * In onResume: Szenen aus der Konfiguration, dann einmal die Zustände holen (Chips, zuletzt aktivierte Szene).
+     * Kein Polling: solange der Startbildschirm nicht sichtbar ist, wird nichts geladen.
+     */
+    private void refreshHome() {
+        HaConfig config = new HaConfig(this);
+        List<HaConfig.Scene> scenes = config.configured() ? config.scenes() : new java.util.ArrayList<>();
+        StringBuilder key = new StringBuilder(config.url());
+        for (HaConfig.Scene sc : scenes) key.append('|').append(sc.name).append(sc.entity).append(sc.icon);
+        if (!key.toString().equals(shownScenes)) {
+            shownScenes = key.toString();
+            banner.setScenes(scenes);
+            banner.select(config.activeScene(), false);
+            banner.setChips(new java.util.ArrayList<>());
+        }
+        if (!config.configured()) return;
+        List<HaConfig.Chip> chips = config.chips();
+        String url = config.url();
+        haWorker.execute(() -> {
+            String token = config.token();
+            List<String> texts = new java.util.ArrayList<>();
+            int latest = -1;
+            try {
+                if (token == null) throw new HaClient.HaException("Token fehlt");
+                java.util.Map<String, org.json.JSONObject> states = new HaClient(url, token).states();
+                for (HaConfig.Chip c : chips) {
+                    String t = HaClient.chipText(c, states);
+                    if (t != null) texts.add(t);
+                }
+                latest = HaClient.latestScene(scenes, states);
+            } catch (HaClient.HaException e) {
+                texts.clear();
+                texts.add("Home Assistant nicht erreichbar");
+            }
+            int active = latest;
+            runOnUiThread(() -> {
+                if (isDestroyed()) return;
+                banner.setChips(texts);
+                if (active >= 0) {
+                    config.setActiveScene(active);
+                    banner.select(active, true);
+                }
+            });
+        });
+    }
+
+    /** Szene auslösen: sofort anzeigen (Morph), bei Fehler zurück und Hinweis. */
+    private void triggerScene(int index) {
+        HaConfig config = new HaConfig(this);
+        List<HaConfig.Scene> scenes = config.scenes();
+        if (!config.configured() || index >= scenes.size()) return;
+        int before = banner.selected();
+        banner.select(index, true);
+        String entity = scenes.get(index).entity, url = config.url();
+        haWorker.execute(() -> {
+            String error = null;
+            try {
+                String token = config.token();
+                if (token == null) throw new HaClient.HaException("Token fehlt, bitte neu einrichten.");
+                new HaClient(url, token).turnOnScene(entity);
+                config.setActiveScene(index);
+            } catch (HaClient.HaException e) {
+                error = e.getMessage();
+            }
+            String message = error;
+            if (message != null) {
+                runOnUiThread(() -> {
+                    if (isDestroyed()) return;
+                    banner.select(before, true);
+                    Toast.makeText(this, message, Toast.LENGTH_LONG).show();
+                });
+            }
+        });
+    }
+
     // ---- Wallpaper ------------------------------------------------------------------------------------
 
     /** Bild + Glas-Kopie aus dem Speicher (Paar, damit beide zur selben Version gehören). */
@@ -442,13 +525,17 @@ public class HomeActivity extends Activity {
             boolean up = key == KeyEvent.KEYCODE_DPAD_UP;
             switch (level) {
                 case PILLS:
-                    if (!up) banner.focusRemembered();
+                    if (!up && !(banner.focusable() && banner.focusRemembered())) appRow.focusRemembered();
                     return true;
                 case BANNER:
                     if (up) focusPills(); else appRow.focusRemembered();
                     return true;
                 case ROW:
-                    if (up) banner.focusRemembered(); else showAllApps();
+                    if (up) {
+                        if (!(banner.focusable() && banner.focusRemembered())) focusPills();
+                    } else {
+                        showAllApps();
+                    }
                     return true;
                 case GRID:
                     break;   // das Raster regelt Hoch aus der ersten Reihe und sein Ende selbst
@@ -607,6 +694,7 @@ public class HomeActivity extends Activity {
         MeinBridge.setHomeInFront(true);
         updateLast();
         refreshWallpaper();
+        refreshHome();
         // Dock im Launcher geändert: neu laden (Fokus auf die erste Dock-App).
         if (settings.revision() != seenSettings) {
             if (seenSettings != 0) {
@@ -626,6 +714,7 @@ public class HomeActivity extends Activity {
     @Override
     protected void onDestroy() {
         worker.shutdownNow();
+        haWorker.shutdownNow();
         unregisterReceiver(packagesChanged);
         super.onDestroy();
     }
