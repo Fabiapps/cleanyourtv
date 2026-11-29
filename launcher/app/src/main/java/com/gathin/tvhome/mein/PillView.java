@@ -65,6 +65,7 @@ public class PillView extends TextView {
         setClickable(true);
         setDefaultFocusHighlightEnabled(false);
         setBackground(null);
+        setOutlineProvider(null);   // kein Schatten durch setZ
     }
 
     /** Glas-Hintergrund (Tönung + Kante, in Phase 2 mit weichgezeichnetem Wallpaper). */
@@ -153,6 +154,7 @@ public class PillView extends TextView {
     @Override
     protected void onFocusChanged(boolean focused, int direction, Rect previous) {
         super.onFocusChanged(focused, direction, previous);
+        setZ(focused ? 1f : 0f);   // über den Nachbarn zeichnen, sonst deckt der rechte Nachbar den Ring ab
         Springs.to(this, DynamicAnimation.SCALE_X, focused ? focusScale : 1f, Springs.FAST_SPATIAL);
         Springs.to(this, DynamicAnimation.SCALE_Y, focused ? focusScale : 1f, Springs.FAST_SPATIAL);
         invalidate();

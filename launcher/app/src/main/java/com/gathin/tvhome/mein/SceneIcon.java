@@ -66,6 +66,7 @@ final class SceneIcon extends View {
         morph = new Morph(shapes[from], shapes[target]);
         if (spring == null) {
             spring = new SpringAnimation(this, PROGRESS);
+            spring.setMinimumVisibleChange(1f / 500f);   // Fortschritt 0..1: feine Schwelle, sonst springt der Morph
             spring.setSpring(new SpringForce(1f).setDampingRatio(Springs.DEFAULT_SPATIAL[0])
                     .setStiffness(Springs.DEFAULT_SPATIAL[1]));
         }

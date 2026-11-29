@@ -146,6 +146,8 @@ public class HomeActivity extends Activity {
                 ViewGroup.LayoutParams.WRAP_CONTENT));
         gridPage = new FrameLayout(this);
         gridPage.setClipChildren(false);
+        // Sonst schneidet der Innenabstand die vergrößerte, fokussierte Kachel am Rand ab (Ring links/oben).
+        gridPage.setClipToPadding(false);
         gridPage.setPadding(dp(48), dp(28), dp(48), 0);
         grid = new AllAppsGrid(this, palette);
         gridPage.addView(grid, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
@@ -476,6 +478,7 @@ public class HomeActivity extends Activity {
         toPalette.copyFrom(next);
         if (colorSpring == null) {
             colorSpring = new SpringAnimation(this, COLORS);
+            colorSpring.setMinimumVisibleChange(1f / 256f);   // eine Farbstufe
             colorSpring.setSpring(new SpringForce(1f).setDampingRatio(Springs.SLOW_EFFECTS[0])
                     .setStiffness(Springs.SLOW_EFFECTS[1]));
             colorSpring.addEndListener((a, canceled, value, velocity) -> grid.recolor());
@@ -576,6 +579,9 @@ public class HomeActivity extends Activity {
     private void animatePage(float target) {
         if (pageSpring == null) {
             pageSpring = new SpringAnimation(this, PAGE);
+            // page läuft von 0 bis 1: ohne feinere Schwelle hält die Feder sie sofort für „angekommen“ (der Wechsel
+            // sprang in ≈ 50 ms). Ein Pixel der Bildschirmhöhe ist genau genug.
+            pageSpring.setMinimumVisibleChange(1f / Math.max(1, getResources().getDisplayMetrics().heightPixels));
             pageSpring.setSpring(new SpringForce().setDampingRatio(Springs.DEFAULT_SPATIAL[0])
                     .setStiffness(Springs.DEFAULT_SPATIAL[1]));
             pageSpring.addEndListener((anim, canceled, value, velocity) -> {

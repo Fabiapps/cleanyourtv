@@ -243,7 +243,7 @@ final class HomeBanner extends GlassPanel {
             // Mitten im Satz: „vor 2 Std.“, nicht „Vor 2 Std.“
             if (ago.startsWith("Vor ")) ago = "v" + ago.substring(1);
         }
-        lastLine.setText(ago.length() > 0 ? ago + " · öffnet die App" : "öffnet die App");
+        lastLine.setText(ago);
         open.setVisibility(VISIBLE);
         open.setFocusable(true);
     }
