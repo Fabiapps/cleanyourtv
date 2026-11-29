@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- mein-launcher: Texte der neuen Oberfläche (deutsch). -->
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
     <string name="mein_greeting_morning">Guten Morgen</string>
     <string name="mein_greeting_day">Guten Tag</string>
     <string name="mein_greeting_evening">Guten Abend</string>
