@@ -97,6 +97,11 @@ final class AllAppsGrid extends LinearLayout {
         adapter.notifyDataSetChanged();
     }
 
+    /** Nach einem Farbwechsel die Ersatzkacheln neu einfärben. */
+    void recolor() {
+        adapter.notifyItemRangeChanged(0, adapter.getItemCount());
+    }
+
     /** Fokus in das Raster (zuletzt fokussierte Kachel, Start: die erste). */
     boolean focusRemembered() {
         if (adapter.apps.isEmpty()) return false;

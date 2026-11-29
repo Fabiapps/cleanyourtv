@@ -38,6 +38,9 @@ final class HomeBanner extends GlassPanel {
     private int selected = 0;
     private int lastFocusedScene = 0;
     private boolean openWasLast;
+    private final SceneIcon icon;
+    private final TextView title, lastLabel;
+    private final List<PillView> chips = new ArrayList<>();
 
     HomeBanner(Context ctx, Palette palette, Glass glass, Listener listener) {
         super(ctx);
@@ -51,12 +54,13 @@ final class HomeBanner extends GlassPanel {
         LinearLayout titleRow = new LinearLayout(ctx);
         titleRow.setOrientation(HORIZONTAL);
         titleRow.setGravity(Gravity.CENTER_VERTICAL);
-        SceneIcon icon = new SceneIcon(ctx);
+        icon = new SceneIcon(ctx);
         icon.set(ctx.getDrawable(R.drawable.mein_ic_home), palette.primary, palette.onPrimary);
         titleRow.addView(icon, new LayoutParams(dp(32), dp(32)));
         LinearLayout titles = new LinearLayout(ctx);
         titles.setOrientation(VERTICAL);
-        titles.addView(text("Zuhause", 20, 700, palette.onSurface));
+        title = text("Zuhause", 20, 700, palette.onSurface);
+        titles.addView(title);
         sceneLine = text("", 11, 500, palette.onSurfaceVariant);
         LayoutParams slp = wrap();
         slp.topMargin = dp(2);
@@ -66,19 +70,20 @@ final class HomeBanner extends GlassPanel {
         titleRow.addView(titles, tlp);
         home.addView(titleRow);
 
-        LinearLayout chips = new LinearLayout(ctx);
-        chips.setOrientation(HORIZONTAL);
+        LinearLayout chipRow = new LinearLayout(ctx);
+        chipRow.setOrientation(HORIZONTAL);
         for (int i = 0; i < SAMPLE_CHIPS.length; i++) {
             PillView chip = new PillView(ctx).chip(palette.secondaryContainer, palette.onSecondaryContainer)
                     .text(SAMPLE_CHIPS[i], 11, 500).padding(10);
             chip.corners(Ui.dpf(ctx, 8), Ui.dpf(ctx, 8));
             LayoutParams lp = new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(22));
             if (i > 0) lp.setMarginStart(dp(4));
-            chips.addView(chip, lp);
+            chipRow.addView(chip, lp);
+            chips.add(chip);
         }
         LayoutParams clp = wrap();
         clp.topMargin = dp(10);
-        home.addView(chips, clp);
+        home.addView(chipRow, clp);
         home.addView(new View(ctx), new LayoutParams(1, 0, 1f));
 
         LinearLayout group = new LinearLayout(ctx);
@@ -116,7 +121,8 @@ final class HomeBanner extends GlassPanel {
 
         // ---- rechts: Zuletzt geöffnet ----
         LinearLayout last = column();
-        last.addView(text("Zuletzt geöffnet", 11, 600, palette.onSurfaceVariant));
+        lastLabel = text("Zuletzt geöffnet", 11, 600, palette.onSurfaceVariant);
+        last.addView(lastLabel);
         lastName = text("", 28, 750, palette.onSurface);
         lastName.setTypeface(Fonts.get(ctx, 750, 106));
         lastName.setMaxLines(1);
@@ -159,6 +165,24 @@ final class HomeBanner extends GlassPanel {
             Fonts.apply(b, on ? 700 : 550);
             if (animate) b.animateCorners(start, end); else b.corners(start, end);
         }
+    }
+
+    /** Neue Farben aus der (gemeinsamen) Palette übernehmen, z. B. während der Überblendung nach Wallpaper-Wechsel. */
+    void recolor() {
+        icon.set(getContext().getDrawable(R.drawable.mein_ic_home), palette.primary, palette.onPrimary);
+        title.setTextColor(palette.onSurface);
+        sceneLine.setTextColor(palette.onSurfaceVariant);
+        lastLabel.setTextColor(palette.onSurfaceVariant);
+        lastName.setTextColor(palette.onSurface);
+        lastLine.setTextColor(palette.onSurfaceVariant);
+        for (PillView c : chips) c.chip(palette.secondaryContainer, palette.onSecondaryContainer);
+        for (int i = 0; i < sceneButtons.size(); i++) {
+            PillView b = sceneButtons.get(i);
+            if (i == selected) b.filled(palette.primary, palette.onPrimary);
+            else b.filled(palette.secondaryContainer, palette.onSecondaryContainer);
+        }
+        open.filled(palette.primary, palette.onPrimary);
+        invalidate();
     }
 
     /** „Zuletzt geöffnet“ setzen; label null: noch nichts geöffnet, dann ohne Button. */

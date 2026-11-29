@@ -78,6 +78,14 @@ public class TileView extends View {
         invalidate();
     }
 
+    /** Nur die Farben der Ersatzdarstellung ändern (Banner-Bild bleibt). */
+    public void setColors(int container, int onContainer) {
+        fill.setColor(container);
+        text.setColor(onContainer);
+        if (icon != null && tintIcon) icon.setTint(onContainer);
+        if (bitmap == null) invalidate();
+    }
+
     public CharSequence getLabel() {
         return label;
     }

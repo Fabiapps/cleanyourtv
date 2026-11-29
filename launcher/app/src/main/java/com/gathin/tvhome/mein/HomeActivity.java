@@ -50,6 +50,15 @@ public class HomeActivity extends Activity {
     private MeinSettings settings;
     private long shownWallpaper = -1;
     private Bitmap wallpaperBitmap, glassBitmap;
+    /** Überblendung zwischen zwei Paletten (slowEffects); palette ist der Zwischenstand, den alle lesen. */
+    private final Palette fromPalette = new Palette(), toPalette = new Palette();
+    private float colorProgress = 1f;
+    private SpringAnimation colorSpring;
+    private String shownScheme;
+    private static final FloatPropertyCompat<HomeActivity> COLORS = new FloatPropertyCompat<HomeActivity>("colors") {
+        @Override public float getValue(HomeActivity a) { return a.colorProgress; }
+        @Override public void setValue(HomeActivity a, float value) { a.colorProgress = value; a.applyColors(); }
+    };
     private Glass glass;
     private FrameLayout root;
     private TextView greeting, date;
@@ -102,7 +111,12 @@ public class HomeActivity extends Activity {
         root.setClipChildren(false);
         glass = new Glass(root, palette);
         // Schneller Weg: ein schon verarbeitetes Wallpaper sofort zeigen; sonst erzeugt es der Hintergrund-Thread.
-        if (store.current().isFile() && store.glass().isFile()) showWallpaper(loadWallpaper(), store.version());
+        if (store.current().isFile() && store.glass().isFile()) {
+            palette.copyFrom(Palette.fromSeed(store.seed(), settings.variant()));
+            shownScheme = schemeKey(store.version());
+            glass.apply(palette, settings.glassOn());
+            showWallpaper(loadWallpaper(), store.version());
+        }
         inputs = new InputsMenu(this);
 
         home = new LinearLayout(this);
@@ -343,19 +357,64 @@ public class HomeActivity extends Activity {
         pillSettings.invalidate();
     }
 
-    /** Im Hintergrund: Standard erzeugen, falls nötig, Inbox übernehmen, bei neuer Version neu laden. */
+    private String schemeKey(long version) {
+        return version + "/" + settings.variant() + "/" + settings.glassOn();
+    }
+
+    /**
+     * Im Hintergrund: Standard erzeugen, falls nötig, Inbox übernehmen; bei neuer Version das Bild neu laden, bei
+     * neuer Version oder geänderter Variante/Glas-Einstellung die Farben überblenden.
+     */
     private void refreshWallpaper() {
         boolean fit = settings.portraitFit();
+        String variant = settings.variant();
         worker.execute(() -> {
             store.ensure();
             store.importInbox(fit);
             long v = store.version();
-            if (v == shownWallpaper) return;
-            Bitmap[] pair = loadWallpaper();
+            Bitmap[] pair = v != shownWallpaper ? loadWallpaper() : null;
+            Palette next = Palette.fromSeed(store.seed(), variant);
             runOnUiThread(() -> {
-                if (!isDestroyed()) showWallpaper(pair, v);
+                if (isDestroyed()) return;
+                if (pair != null) showWallpaper(pair, v);
+                String key = schemeKey(v);
+                if (!key.equals(shownScheme)) {
+                    boolean first = shownScheme == null;
+                    shownScheme = key;
+                    animateColors(next, !first);
+                }
             });
         });
+    }
+
+    private void animateColors(Palette next, boolean animate) {
+        fromPalette.copyFrom(palette);
+        toPalette.copyFrom(next);
+        if (colorSpring == null) {
+            colorSpring = new SpringAnimation(this, COLORS);
+            colorSpring.setSpring(new SpringForce(1f).setDampingRatio(Springs.SLOW_EFFECTS[0])
+                    .setStiffness(Springs.SLOW_EFFECTS[1]));
+            colorSpring.addEndListener((a, canceled, value, velocity) -> grid.recolor());
+        }
+        colorSpring.cancel();
+        if (!animate || Springs.off(this)) {
+            COLORS.setValue(this, 1f);
+            grid.recolor();
+            return;
+        }
+        colorProgress = 0f;
+        colorSpring.setStartValue(0f);
+        colorSpring.getSpring().setFinalPosition(1f);
+        colorSpring.start();
+    }
+
+    /** Zwischenstand der Farben an alle Flächen geben (nur während der Überblendung, ≈ eine halbe Sekunde). */
+    private void applyColors() {
+        palette.lerp(fromPalette, toPalette, colorProgress);
+        glass.apply(palette, settings.glassOn());
+        banner.recolor();
+        appRow.recolor(palette);
+        invalidateGlass();
     }
 
     // ---- Navigation (DESIGN.md Abschnitt 7) ---------------------------------------------------------

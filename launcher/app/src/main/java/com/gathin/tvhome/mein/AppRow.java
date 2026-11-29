@@ -96,6 +96,10 @@ final class AppRow extends LinearLayout {
         return t;
     }
 
+    void recolor(Palette p) {
+        for (int i = 0; i < views.size(); i++) views.get(i).setColors(p.fallbackContainer(i), p.onFallbackContainer(i));
+    }
+
     void clear() {
         tiles.removeAllViews();
         views.clear();
