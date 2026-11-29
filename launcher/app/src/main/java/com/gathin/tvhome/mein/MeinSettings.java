@@ -37,7 +37,7 @@ final class MeinSettings {
     }
 
     /** Deckkraft der Glas-Tönung des Banners: 0,55 (Dezent, DESIGN.md), 0,40 (Mittel, Standard), 0,25 (Klar),
-     *  0,10 (Fast klar). */
+     *  0,10 (Fast klar), 0 (Glasklar: ohne Blur, nur Kante und Lichtreflex). */
     float bannerTint() {
         return prefs.getFloat("banner_tint", 0.40f);
     }

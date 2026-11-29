@@ -3,6 +3,7 @@ package com.gathin.tvhome.mein;
 import android.graphics.Bitmap;
 import android.graphics.BitmapShader;
 import android.graphics.Canvas;
+import android.graphics.LinearGradient;
 import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.Path;
@@ -26,6 +27,9 @@ public final class Glass {
     private boolean on = true;
     /** Deckkraft der Tönung über dem weichgezeichneten Bild (DESIGN.md: 0,55; das Banner ist einstellbar). */
     private float tintAlpha = 0.55f;
+    /** „Glasklar“ (Tönung 0): kein Blur, keine Tönung; Glas nur durch hellere Kante und Lichtreflex oben. */
+    private final Paint sheen = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private int sheenHeight = -1;
 
     public Glass(View anyView, Palette palette) {
         edge.setStyle(Paint.Style.STROKE);
@@ -36,7 +40,7 @@ public final class Glass {
     public void apply(Palette palette, boolean selective) {
         on = selective;
         tint.setColor(selective ? Palette.withAlpha(palette.surface, tintAlpha) : palette.surfaceContainerHigh);
-        edge.setColor(selective ? 0x1FFFFFFF : 0x0FFFFFFF);
+        edge.setColor(!selective ? 0x0FFFFFFF : isClear() ? 0x40FFFFFF : 0x1FFFFFFF);
     }
 
     /** Deckkraft der Tönung im Modus „Selektiv“; wirkt beim nächsten apply(). */
@@ -61,8 +65,25 @@ public final class Glass {
         return on;
     }
 
+    private boolean isClear() {
+        return tintAlpha <= 0.001f;
+    }
+
     /** Füllt path (in den Koordinaten von v) mit Glas und zieht die Kante. */
     public void draw(Canvas canvas, View v, Path path) {
+        if (on && isClear()) {
+            // Glasklar: das Wallpaper scheint unverändert durch; ein weißer Verlauf (10 % → 0 bis zur halben Höhe)
+            // deutet die spiegelnde Scheibe an. Der Shader wird nur bei neuer Höhe neu angelegt.
+            int h = v.getHeight();
+            if (h != sheenHeight) {
+                sheenHeight = h;
+                sheen.setShader(new LinearGradient(0, v.getScrollY(), 0, v.getScrollY() + h * 0.5f,
+                        0x1AFFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP));
+            }
+            canvas.drawPath(path, sheen);
+            canvas.drawPath(path, edge);
+            return;
+        }
         if (on && shader != null) {
             // Lokaler Punkt p liegt auf dem Bildschirm bei loc + p·s; das Blur-Bild deckt den Bildschirm mit Faktor k.
             v.getLocationOnScreen(loc);
