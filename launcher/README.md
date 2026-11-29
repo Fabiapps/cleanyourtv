@@ -22,36 +22,46 @@ JAVA_HOME=/usr/lib/jvm/java-17-openjdk ./gradlew --no-daemon assembleRelease
 Prüfen: `./gradlew --no-daemon testReleaseUnitTest lintRelease` (Lint ohne Fehler). Performance nur mit dem
 Release-Build beurteilen.
 
-## Installieren (Phasen 1–3: von Hand, ohne Home-Übernahme)
+## Startbildschirm (Phase 4, eingerichtet am 29.11.2026)
 
-Nicht `build-and-install.sh` verwenden: das Skript ruft auch mit `STOCK_LAUNCHER=none`
-`cmd package set-home-activity` auf. Stattdessen:
+Auf diesem TCL G08 (Google TV 14) bleibt der Google-TV-Launcher (`launcherx`) im System Home, und **nichts ist
+deaktiviert**. Der Dienst „Home-Taste“ (`HomeKeyService`, eine Bedienungshilfe des Originals) schickt jeden
+Wechsel auf Google TV sofort zum neuen Launcher: HOME-Taste, Aufwachen aus Standby und Kaltstart (dort ist Google
+TV etwa 1,5 s zu sehen). Einstellung dafür in `config.xml`: `stock_home_redirect` = `launcherx`.
 
-```sh
-export TV_HOST=<tv ip>
-tools/venv/bin/python tools/b64push.py launcher/app/build/outputs/apk/release/app-release.apk /data/local/tmp/mein.apk
-tools/venv/bin/python tools/tv.py 'pm install -r /data/local/tmp/mein.apk'
-tools/venv/bin/python tools/tv.py 'rm /data/local/tmp/mein.apk'
-tools/venv/bin/python tools/tv.py 'am start -n com.gathin.tvhome/.MainActivity'
-```
+Warum so und nicht mit deaktiviertem `launcherx`:
+- `cmd package set-home-activity` meldet „Success“, ändert auf diesem Build aber nichts.
+- Mit `launcherx` aus übernimmt setupwraiths `RecoveryActivity` Home (`tools/disable.sh` verweigert das;
+  `docs/TROUBLESHOOTING.md`: Absturzschleife, Werksreset nach Neustart). setupwraith mit abzuschalten hieße:
+  das gespeicherte WLAN gehört ihm (wäre weg) und Chromecast hängt an ihm.
 
-Der Google-TV-Launcher bleibt dabei Home: sein HOME-Filter hat Priorität 2 und ist als bevorzugte Home-Activity
-eingetragen. Prüfen mit
-`tools/tv.py 'cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME'`.
-Keine Tasten-Dienste (`HOME_KEY_SERVICE`, `INPUT_KEY_SERVICE`) einschalten.
+`key_filter` ist aus: mit Tastenfilter lief die Lautstärke beim Gedrückthalten nur noch einen Schritt (mit der
+echten Fernbedienung getestet). Ohne Filter läuft die Umleitung über Fensterwechsel. Geprüft mit der echten
+Fernbedienung: HOME aus Apps, App-Tasten, Input (TCL-Quellenmenü), Sprachtaste, Standby, Lautstärke halten. Die
+Einstellungen-Taste öffnet weiter die Schnellleisten von Google TV/TCL (umbelegen ginge nur mit Tastenfilter).
 
-## Rückgängig
-
-Eigene Einstellungen, Wallpaper und Dock zurücksetzen: `tools/tv.py 'pm clear com.gathin.tvhome'`.
-
-Der Launcher ist eine normale App und lässt sich entfernen, ohne dass der TV etwas verliert:
+### Bauen und installieren (Updates)
 
 ```sh
-tools/venv/bin/python tools/tv.py 'pm uninstall com.gathin.tvhome'
+cd launcher && JAVA_HOME=/usr/lib/jvm/java-17-openjdk ./gradlew --no-daemon assembleRelease && cd ..
+TV_HOST=<tv ip> SKIP_BUILD=1 STOCK_LAUNCHER=none HOME_KEY_SERVICE=1 launcher/build-and-install.sh
 ```
 
-(Das betrifft nur diese selbst installierte App, keine Systempakete.) Für Phase 4 (Home-Übernahme) kommt der
-Rückweg zum Google-TV-Launcher hier dazu.
+`STOCK_LAUNCHER=none` deaktiviert nichts; das Skript installiert, startet, vergibt die Standortberechtigung (für
+den WLAN-Namen) und schaltet „Home-Taste“ (wieder) ein. Danach prüfen: aus einer App HOME drücken, dann
+`tools/tv.py 'dumpsys activity activities' | grep mFocusedApp` → `com.gathin.tvhome/.MainActivity`.
+
+### Rückweg zu Google TV
+
+Am TV: Einstellungen → System → Bedienungshilfen → „Home-Taste“ ausschalten. Oder per ADB:
+
+```sh
+tools/venv/bin/python tools/tv.py "settings put secure enabled_accessibility_services ''"
+tools/venv/bin/python tools/tv.py 'cmd package set-home-activity --user 0 com.google.android.apps.tv.launcherx/.home.HomeActivity'
+```
+
+(Vorher waren keine Bedienungshilfen aktiv; sind inzwischen andere an, nur `com.gathin.tvhome/.HomeKeyService`
+aus der Liste nehmen.) Da nichts deaktiviert ist, ist sonst nichts zurückzusetzen. ADB bleibt dafür erreichbar.
 
 ## Launcher-Einstellungen
 
