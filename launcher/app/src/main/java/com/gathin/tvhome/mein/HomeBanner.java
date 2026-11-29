@@ -277,6 +277,9 @@ final class HomeBanner extends GlassPanel {
         t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
         t.setTypeface(Fonts.get(getContext(), weight));
         t.setIncludeFontPadding(false);
+        // Enger Schatten (0 1 dp 2 dp, Schwarz 50 %): helle, auch kleine Schrift bleibt auf hellen Wallpapern und bei
+        // durchsichtigem Banner-Glas lesbar (ein weicher 8-dp-Schatten reichte für 11-sp-Text nicht).
+        t.setShadowLayer(Ui.dpf(getContext(), 2), 0, Ui.dpf(getContext(), 1), 0x80000000);
         return t;
     }
 
