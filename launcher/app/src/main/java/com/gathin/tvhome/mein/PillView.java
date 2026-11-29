@@ -38,6 +38,8 @@ public class PillView extends TextView {
     private Drawable icon;
     private int iconSize;
     private boolean tintIcon = true;
+    /** Ring innen am Rand statt 3 dp außerhalb: für eng stehende Buttons (Buttongruppe mit 2 dp Abstand). */
+    private boolean ringInside;
     private Glass glass;
 
     static final FloatPropertyCompat<PillView> START_RADIUS = new FloatPropertyCompat<PillView>("startRadius") {
@@ -140,6 +142,13 @@ public class PillView extends TextView {
         Springs.to(this, this, END_RADIUS, Math.min(endPx, half > 0 ? half : endPx), Springs.FAST_SPATIAL);
     }
 
+    /** Fokusring innen zeichnen und nicht vergrößern: nichts ragt über die eigene Fläche in die Nachbarn. */
+    public PillView ringInside() {
+        ringInside = true;
+        focusScale = 1f;
+        return this;
+    }
+
     public PillView focusScale(float scale) {
         focusScale = scale;
         return this;
@@ -207,9 +216,10 @@ public class PillView extends TextView {
         float h = getHeight(), half = h / 2f;
         float rs = Math.min(startRadius, half), re = Math.min(endRadius, half);
         boolean rtl = getLayoutDirection() == LAYOUT_DIRECTION_RTL;
-        float o = ringGap + ringWidth / 2f;
+        // Außen: 3 dp Abstand + halbe Strichbreite. Innen: halbe Strichbreite nach innen, Radien entsprechend kleiner.
+        float o = ringInside ? -ringWidth / 2f : ringGap + ringWidth / 2f;
         rect.set(getScrollX() - o, getScrollY() - o, getScrollX() + getWidth() + o, getScrollY() + h + o);
-        roundRect(path, rect, (rtl ? re : rs) + o, (rtl ? rs : re) + o);
+        roundRect(path, rect, Math.max(0f, (rtl ? re : rs) + o), Math.max(0f, (rtl ? rs : re) + o));
         canvas.drawPath(path, ring);
     }
 

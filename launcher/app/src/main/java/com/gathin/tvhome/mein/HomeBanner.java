@@ -142,7 +142,7 @@ final class HomeBanner extends GlassPanel {
             PillView b = new PillView(getContext()).text(s.name, 12, 550).padding(16);
             b.filled(palette.secondaryContainer, palette.onSecondaryContainer);
             b.icon(getContext().getDrawable(HaConfig.iconRes(s.icon)), 13, 8);
-            b.focusScale(1.04f);
+            b.ringInside();   // Buttongruppe mit 2 dp Abstand: Ring innen, keine Vergrößerung
             b.setOnClickListener(v -> listener.onScene(index));
             b.setOnFocusChangeListener((v, has) -> {
                 if (has) {
