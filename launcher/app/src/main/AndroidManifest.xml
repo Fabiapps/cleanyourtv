@@ -93,6 +93,25 @@
             android:screenOrientation="landscape"
             android:theme="@style/Theme.MeinHome" />
 
+        <activity
+            android:name=".mein.MeinSettingsActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:screenOrientation="landscape"
+            android:theme="@style/Theme.MeinHome" />
+        <activity
+            android:name=".mein.WallpaperActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:screenOrientation="landscape"
+            android:theme="@style/Theme.MeinHome" />
+        <activity
+            android:name=".mein.DockEditorActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:screenOrientation="landscape"
+            android:theme="@style/Theme.MeinHome" />
+
         <activity-alias
             android:name=".MainActivity"
             android:targetActivity=".mein.HomeActivity"

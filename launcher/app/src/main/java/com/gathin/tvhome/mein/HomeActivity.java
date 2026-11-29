@@ -531,7 +531,7 @@ public class HomeActivity extends Activity {
     }
 
     private void openLauncherSettings() {
-        open(new Intent(this, LauncherSettingsActivity.class));
+        open(new Intent(this, MeinSettingsActivity.class));
     }
 
     private void open(Intent i) {
