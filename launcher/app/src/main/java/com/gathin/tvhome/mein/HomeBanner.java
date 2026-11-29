@@ -44,6 +44,8 @@ final class HomeBanner extends GlassPanel {
     private final SceneIcon icon;
     private final TextView title, lastLabel;
     private final List<PillView> chips = new ArrayList<>();
+    /** Dunkle Schrift, wenn der Hintergrund hinter dem Banner hell ist (HomeActivity misst ihn). */
+    private boolean darkText;
 
     HomeBanner(Context ctx, Palette palette, Glass glass, Listener listener) {
         super(ctx);
@@ -206,13 +208,34 @@ final class HomeBanner extends GlassPanel {
     }
 
     /** Neue Farben aus der (gemeinsamen) Palette übernehmen, z. B. während der Überblendung nach Wallpaper-Wechsel. */
+    /** Hell oder dunkel schreiben; ändert nur Texte und Trennlinie, nicht die farbigen Buttons und Chips. */
+    void setDarkText(boolean dark) {
+        if (dark == darkText) return;
+        darkText = dark;
+        recolor();
+    }
+
+    boolean darkText() {
+        return darkText;
+    }
+
     void recolor() {
         icon.set(getContext().getDrawable(R.drawable.mein_ic_home), palette.primary, palette.onPrimary);
-        title.setTextColor(palette.onSurface);
-        sceneLine.setTextColor(palette.onSurfaceVariant);
-        lastLabel.setTextColor(palette.onSurfaceVariant);
-        lastName.setTextColor(palette.onSurface);
-        lastLine.setTextColor(palette.onSurfaceVariant);
+        // Dunkel: surface (fast schwarz, im Farbton des Schemas), die kleinen Zeilen mit 72 % Deckkraft;
+        // statt des dunklen Schattens ein leichter heller Schein.
+        int strong = darkText ? palette.surface : palette.onSurface;
+        int soft = darkText ? Palette.withAlpha(palette.surface, 0.72f) : palette.onSurfaceVariant;
+        float r = Ui.dpf(getContext(), 2), dy = Ui.dpf(getContext(), 1);
+        int shadow = darkText ? 0x40FFFFFF : 0x80000000;
+        for (TextView t : new TextView[]{title, lastName}) {
+            t.setTextColor(strong);
+            t.setShadowLayer(r, 0, dy, shadow);
+        }
+        for (TextView t : new TextView[]{sceneLine, lastLabel, lastLine}) {
+            t.setTextColor(soft);
+            t.setShadowLayer(r, 0, dy, shadow);
+        }
+        divider.setBackgroundColor(darkText ? 0x26000000 : 0x1FFFFFFF);
         for (PillView c : chips) c.chip(palette.secondaryContainer, palette.onSecondaryContainer);
         for (int i = 0; i < sceneButtons.size(); i++) {
             PillView b = sceneButtons.get(i);

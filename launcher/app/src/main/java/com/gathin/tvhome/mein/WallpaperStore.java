@@ -42,9 +42,9 @@ final class WallpaperStore {
     private static final String PREFS = "mein_wallpaper";
     /** 1/8 der Bildschirmgröße; Radius so, dass es hochskaliert ≈ 24 dp Blur entspricht. */
     static final int GLASS_DIVISOR = 8;
-    /** Leichte Kopie für „Milchglas“: 1/4 der Größe, Radius 3 (hochskaliert ≈ 6 dp statt ≈ 24 dp). */
+    /** Leichte Kopie für „Milchglas“: 1/4 der Größe, Radius 2 (hochskaliert ≈ 4 dp statt ≈ 24 dp). */
     static final int LIGHT_DIVISOR = 4;
-    private static final int LIGHT_RADIUS = 3;
+    private static final int LIGHT_RADIUS = 2;
     /** Upload-Grenze aus AUFTRAG.md. */
     static final long MAX_BYTES = 30L * 1024 * 1024;
 
@@ -63,7 +63,8 @@ final class WallpaperStore {
     }
 
     File glassLight() {
-        return new File(dir, "glass-light.png");
+        // Der Radius steckt im Namen: ändert er sich, entsteht die Kopie beim nächsten Start neu.
+        return new File(dir, "glass-light-r" + LIGHT_RADIUS + ".png");
     }
 
     File glass() {

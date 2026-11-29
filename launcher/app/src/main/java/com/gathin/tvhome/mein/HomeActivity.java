@@ -162,6 +162,10 @@ public class HomeActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT));
         root.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> applyPage());
         setContentView(root);
+        // Sobald das Banner sein Layout hat: Helligkeit dahinter messen (Schriftfarbe).
+        banner.addOnLayoutChangeListener((v, l, t, r, bo, ol, ot, or, ob) -> {
+            if (l != ol || t != ot || r != or || bo != ob) updateBannerContrast();
+        });
         IntentFilter pkgs = new IntentFilter(Intent.ACTION_PACKAGE_ADDED);
         pkgs.addAction(Intent.ACTION_PACKAGE_REMOVED);
         pkgs.addAction(Intent.ACTION_PACKAGE_CHANGED);
@@ -442,6 +446,42 @@ public class HomeActivity extends Activity {
         lightLoaded = pair[2] != null;
         shownWallpaper = version;
         invalidateGlass();
+        if (banner != null) banner.post(this::updateBannerContrast);
+    }
+
+    /**
+     * Wie hell ist der Hintergrund hinter dem Banner (weichgezeichnete 1/8-Kopie, mit der Tönung der Glas-Stufe
+     * verrechnet)? Hell: dunkle Schrift im Banner. Nur bei Wallpaper- oder Stufenwechsel, nicht pro Frame.
+     */
+    private void updateBannerContrast() {
+        if (glassBitmap == null || banner == null || banner.getWidth() == 0) return;
+        int[] loc = new int[2];
+        banner.getLocationOnScreen(loc);
+        float k = glassBitmap.getWidth() / (float) getResources().getDisplayMetrics().widthPixels;
+        int x0 = clamp((int) (loc[0] * k), glassBitmap.getWidth() - 1);
+        int y0 = clamp((int) (loc[1] * k), glassBitmap.getHeight() - 1);
+        int x1 = clamp((int) ((loc[0] + banner.getWidth()) * k), glassBitmap.getWidth());
+        int y1 = clamp((int) ((loc[1] + banner.getHeight()) * k), glassBitmap.getHeight());
+        if (x1 <= x0 || y1 <= y0) return;
+        double sum = 0;
+        int n = 0;
+        for (int y = y0; y < y1; y += 2) {
+            for (int x = x0; x < x1; x += 2) {
+                sum += android.graphics.Color.luminance(glassBitmap.getPixel(x, y));
+                n++;
+            }
+        }
+        double l = n == 0 ? 0 : sum / n;
+        float a = settings.glassOn() ? settings.bannerTint() : 1f;
+        double surfaceL = android.graphics.Color.luminance(palette.surface);
+        // Milchglas: 2 % Weiß statt dunkler Tönung.
+        double eff = a <= 0.001f ? l * 0.98 + 0.02 : l * (1 - a) + surfaceL * a;
+        // Ab ≈ 0,35 relativer Helligkeit hat dunkle Schrift den besseren Kontrast als helle.
+        banner.setDarkText(eff > 0.35);
+    }
+
+    private static int clamp(int v, int max) {
+        return Math.max(0, Math.min(v, max));
     }
 
     private void invalidateGlass() {
@@ -521,6 +561,7 @@ public class HomeActivity extends Activity {
         banner.recolor();
         appRow.recolor(palette);
         invalidateGlass();
+        updateBannerContrast();
     }
 
     // ---- Navigation (DESIGN.md Abschnitt 7) ---------------------------------------------------------
