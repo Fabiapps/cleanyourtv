@@ -65,7 +65,8 @@ public class HomeActivity extends Activity {
     /** Eigenes Glas für das Banner: dieselbe weichgezeichnete Kopie, aber einstellbare Tönung. */
     private Glass bannerGlass;
     private FrameLayout root;
-    private TextView greeting, date;
+    private TextView greeting, date, clock;
+    private LinearLayout headerLeft;
     private PillView pillInputs, pillNetwork, pillSettings;
     private InputsMenu inputs;
     private int networkIcon;
@@ -186,25 +187,27 @@ public class HomeActivity extends Activity {
         header.setClipChildren(false);
 
         LinearLayout left = new LinearLayout(this);
+        headerLeft = left;
         left.setOrientation(LinearLayout.VERTICAL);
         greeting = headerText(12, 600);
-        TextClock clock = new TextClock(this);
-        clock.setFormat24Hour("HH:mm");
-        clock.setFormat12Hour("h:mm");
-        clock.setTextColor(0xFFFFFFFF);
-        clock.setTextSize(TypedValue.COMPLEX_UNIT_SP, 56);
-        clock.setTypeface(Fonts.get(this, 300));
-        clock.setLetterSpacing(-0.02f);
-        clock.setIncludeFontPadding(false);
-        Fonts.tabular(clock);
-        shadow(clock);
+        TextClock tc = new TextClock(this);
+        clock = tc;
+        tc.setFormat24Hour("HH:mm");
+        tc.setFormat12Hour("h:mm");
+        tc.setTextColor(0xFFFFFFFF);
+        tc.setTextSize(TypedValue.COMPLEX_UNIT_SP, 56);
+        tc.setTypeface(Fonts.get(this, 300));
+        tc.setLetterSpacing(-0.02f);
+        tc.setIncludeFontPadding(false);
+        Fonts.tabular(tc);
+        shadow(tc);
         date = headerText(13, 500);
         left.addView(greeting);
         LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT);
         clp.topMargin = dp(4);
         clp.bottomMargin = dp(4);
-        left.addView(clock, clp);
+        left.addView(tc, clp);
         left.addView(date);
         header.addView(left);
 
@@ -478,6 +481,48 @@ public class HomeActivity extends Activity {
         double eff = a <= 0.001f ? l * 0.98 + 0.02 : l * (1 - a) + surfaceL * a;
         // Ab ≈ 0,35 relativer Helligkeit hat dunkle Schrift den besseren Kontrast als helle.
         banner.setDarkText(eff > 0.35);
+        updateHeaderContrast();
+    }
+
+    /** Mittlere relative Helligkeit der weichgezeichneten Kopie hinter v (0..1), oder -1 ohne Daten. */
+    private double luminanceBehind(View v) {
+        if (glassBitmap == null || v == null || v.getWidth() == 0) return -1;
+        int[] loc = new int[2];
+        v.getLocationOnScreen(loc);
+        float k = glassBitmap.getWidth() / (float) getResources().getDisplayMetrics().widthPixels;
+        int x0 = clamp((int) (loc[0] * k), glassBitmap.getWidth() - 1);
+        int y0 = clamp((int) (loc[1] * k), glassBitmap.getHeight() - 1);
+        int x1 = clamp((int) ((loc[0] + v.getWidth()) * k), glassBitmap.getWidth());
+        int y1 = clamp((int) ((loc[1] + v.getHeight()) * k), glassBitmap.getHeight());
+        if (x1 <= x0 || y1 <= y0) return -1;
+        double sum = 0;
+        int n = 0;
+        for (int y = y0; y < y1; y++) {
+            for (int x = x0; x < x1; x++) {
+                sum += android.graphics.Color.luminance(glassBitmap.getPixel(x, y));
+                n++;
+            }
+        }
+        return n == 0 ? -1 : sum / n;
+    }
+
+    /**
+     * Begrüßung, Uhr und Datum liegen ohne Glas direkt auf dem Wallpaper: ist es dahinter hell, dunkel schreiben
+     * (surface, im Farbton des Schemas) mit leichtem hellem Schein statt des dunklen Schattens.
+     */
+    private void updateHeaderContrast() {
+        double l = luminanceBehind(headerLeft);
+        if (l < 0) return;
+        boolean dark = l > 0.35;
+        int color = dark ? palette.surface : 0xFFFFFFFF;
+        for (TextView t : new TextView[]{greeting, clock, date}) {
+            t.setTextColor(color);
+            if (dark) {
+                t.setShadowLayer(Ui.dpf(this, 4), 0, Ui.dpf(this, 1), 0x40FFFFFF);
+            } else {
+                shadow(t);
+            }
+        }
     }
 
     private static int clamp(int v, int max) {
