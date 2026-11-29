@@ -89,13 +89,29 @@ tools/venv/bin/python tools/b64push.py foto.jpg /sdcard/Android/data/com.gathin.
 Das mitgelieferte Standard-Wallpaper (`app/src/main/res/drawable-nodpi/mein_wallpaper.webp`) entsteht mit
 `python3 mein-launcher/tools/render_wallpaper.py`.
 
+## Home Assistant
+
+Launcher-Einstellungen → „Home Assistant“: der TV zeigt QR-Code und PIN; am Handy lokale Adresse
+(z. B. `http://homeassistant.local:8123`) und einen Long-Lived Access Token eingeben (Home Assistant: Profil →
+Sicherheit → Langlebige Zugangstoken). „Entities aus Home Assistant laden“ füllt Vorschläge für Szenen und Sensoren.
+Gespeichert wird erst, wenn Home Assistant mit Adresse und Token antwortet; der Token liegt verschlüsselt im
+Android-Keystore und wird nie angezeigt oder geloggt. Nur Adressen im lokalen Netz.
+
+- Szenen (bis zu 4): Name, `scene.*`-Entity, Symbol. Auslösen per `scene.turn_on`; die zuletzt aktivierte Szene
+  liest der Launcher aus Home Assistant, das Szenen-Symbol morpht zur Form der Szene.
+- Status-Chips (bis zu 3): Bezeichnung + Entity. Sensor → „Wohnzimmer 21,4 °C“, Fenster-/Türsensor → „Fenster zu“,
+  Klima → aktuelle Temperatur, `light.*` → „2 Lichter an“.
+- Geladen wird nur, wenn der Startbildschirm sichtbar wird (onResume), kein Dauer-Polling.
+- Ohne Einrichtung zeigt das Banner nur „Zuletzt geöffnet“. „Home Assistant entfernen“ löscht URL, Token und Szenen.
+
 ## Lizenzen
 
 `app/src/main/assets/licenses/`: Roboto Flex (OFL 1.1), Material Color Utilities (Apache 2.0, eingebettet unter
-`mein/mcu/`, siehe dortige README), Hinweise zu Material Icons und ZXing (Apache 2.0) und zur Basis (MIT).
+`mein/mcu/`, siehe dortige README), Hinweise zu Material Icons, ZXing und den nachgebauten Compose-MaterialShapes (Apache 2.0) und zur Basis (MIT).
 
 ## Abweichungen von den Regeln des Originals (bewusst, siehe AUFTRAG.md)
 
-`INTERNET`-Berechtigung (Wallpaper-Upload, später Home Assistant), neue Abhängigkeiten (ZXing core), APK über der
+`INTERNET`-Berechtigung (Wallpaper-Upload, später Home Assistant), neue Abhängigkeiten (ZXing core, androidx.graphics:graphics-shapes), unverschlüsseltes HTTP zum lokalen Home
+Assistant (network security config), APK über der
 Größengrenze des Originals. Dadurch schlagen im Fork einige Original-Tests fehl: `test_launcher_no_network` (4) und,
 wegen des Activity-Alias, `test_thomson_40fg2s14w_note` (2).

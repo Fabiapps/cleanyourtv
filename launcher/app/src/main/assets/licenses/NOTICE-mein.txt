@@ -6,4 +6,6 @@ mein-launcher – Fremdbestandteile
   https://www.apache.org/licenses/LICENSE-2.0
 - Material Color Utilities (Java) von Google, Apache License 2.0, siehe MaterialColorUtilities-LICENSE.txt.
 - ZXing core (QR-Code), Apache License 2.0: https://github.com/zxing/zxing
+- Formen des Szenen-Symbols nach androidx.compose.material3.MaterialShapes (Apache License 2.0), gebaut mit
+  androidx.graphics:graphics-shapes (Apache License 2.0).
 - Standard-Wallpaper: selbst gerendert mit mein-launcher/tools/render_wallpaper.py.
