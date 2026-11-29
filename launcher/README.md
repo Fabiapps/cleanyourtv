@@ -63,6 +63,15 @@ tools/venv/bin/python tools/tv.py 'cmd package set-home-activity --user 0 com.go
 (Vorher waren keine Bedienungshilfen aktiv; sind inzwischen andere an, nur `com.gathin.tvhome/.HomeKeyService`
 aus der Liste nehmen.) Da nichts deaktiviert ist, ist sonst nichts zurückzusetzen. ADB bleibt dafür erreichbar.
 
+Eigene Einstellungen, Wallpaper, Dock und Home-Assistant-Daten zurücksetzen:
+`tools/tv.py 'pm clear com.gathin.tvhome'` (danach „Home-Taste“ mit dem Installationsbefehl oben wieder
+einschalten). Den Launcher ganz entfernen (nur diese selbst installierte App, keine Systempakete; Google TV ist
+danach sofort wieder Home):
+
+```sh
+tools/venv/bin/python tools/tv.py 'pm uninstall com.gathin.tvhome'
+```
+
 ## Launcher-Einstellungen
 
 Einstellungen-Pille (oben rechts) → „Launcher-Einstellungen“: Wallpaper ändern, Hochkant-Fotos (zuschneiden oder
