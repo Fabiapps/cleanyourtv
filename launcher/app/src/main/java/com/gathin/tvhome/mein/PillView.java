@@ -56,7 +56,9 @@ public class PillView extends TextView {
         ring.setStrokeWidth(ringWidth);
         ring.setColor(0xFFFFFFFF);
         setGravity(Gravity.CENTER);
-        setSingleLine(true);
+        setMaxLines(1);
+        setHorizontallyScrolling(false);
+        setEllipsize(android.text.TextUtils.TruncateAt.END);
         setIncludeFontPadding(false);
         setFocusable(true);
         setClickable(true);
@@ -180,7 +182,7 @@ public class PillView extends TextView {
         float rs = Math.min(startRadius, half), re = Math.min(endRadius, half);
         boolean rtl = getLayoutDirection() == LAYOUT_DIRECTION_RTL;
         float left = rtl ? re : rs, right = rtl ? rs : re;
-        rect.set(0, 0, w, h);
+        rect.set(getScrollX(), getScrollY(), getScrollX() + w, getScrollY() + h);
         roundRect(path, rect, left, right);
         if (style == GLASS && glass != null) {
             glass.draw(canvas, this, path);
@@ -198,7 +200,7 @@ public class PillView extends TextView {
         float rs = Math.min(startRadius, half), re = Math.min(endRadius, half);
         boolean rtl = getLayoutDirection() == LAYOUT_DIRECTION_RTL;
         float o = ringGap + ringWidth / 2f;
-        rect.set(-o, -o, getWidth() + o, h + o);
+        rect.set(getScrollX() - o, getScrollY() - o, getScrollX() + getWidth() + o, getScrollY() + h + o);
         roundRect(path, rect, (rtl ? re : rs) + o, (rtl ? rs : re) + o);
         canvas.drawPath(path, ring);
     }

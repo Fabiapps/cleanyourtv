@@ -114,11 +114,11 @@ public class HomeActivity extends Activity {
         LinearLayout pills = new LinearLayout(this);
         pills.setOrientation(LinearLayout.HORIZONTAL);
         pills.setClipChildren(false);
-        pillInputs = pill(getString(R.string.mein_inputs), R.drawable.ic_input);
+        pillInputs = pill(getString(R.string.mein_inputs), R.drawable.mein_ic_tv);
         pillInputs.setOnClickListener(v -> showInputs());
         pillNetwork = pill(getString(R.string.mein_lan), R.drawable.ic_ethernet);
         pillNetwork.setOnClickListener(v -> open(MeinBridge.systemSettings(this, Settings.ACTION_WIFI_SETTINGS)));
-        pillSettings = pill("", R.drawable.ic_home_settings_pill);
+        pillSettings = pill("", R.drawable.mein_ic_tune);
         pillSettings.setContentDescription(getString(R.string.mein_settings));
         pillSettings.setPaddingRelative(dp(9), 0, 0, 0);
         pillSettings.setOnClickListener(v -> showSettingsMenu());
