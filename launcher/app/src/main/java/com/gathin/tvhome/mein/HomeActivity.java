@@ -48,6 +48,7 @@ public class HomeActivity extends Activity {
     private InputsMenu inputs;
     private int networkIcon;
     private AppRow appRow;
+    private HomeBanner banner;
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
 
     private final BroadcastReceiver timeTick = new BroadcastReceiver() {
@@ -85,6 +86,10 @@ public class HomeActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT));
         home.addView(buildHeader(), new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT));
+        banner = new HomeBanner(this, palette, glass, this::openLast);
+        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(180));
+        blp.topMargin = dp(20);
+        home.addView(banner, blp);
         // Freiraum: das Wallpaper bleibt sichtbar (DESIGN.md: bewusst nicht füllen).
         home.addView(new View(this), new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
         appRow = new AppRow(this);
@@ -232,6 +237,24 @@ public class HomeActivity extends Activity {
         }
     }
 
+    private void updateLast() {
+        String pkg = getSharedPreferences(PREFS, MODE_PRIVATE).getString(PREF_LAST_PKG, null);
+        CharSequence label = null;
+        if (pkg != null) {
+            try {
+                label = getPackageManager().getApplicationLabel(getPackageManager().getApplicationInfo(pkg, 0));
+            } catch (android.content.pm.PackageManager.NameNotFoundException ignored) {
+            }
+        }
+        banner.setLast(label, label == null ? 0 : MeinBridge.lastOpened(this, pkg));
+    }
+
+    private void openLast() {
+        String pkg = getSharedPreferences(PREFS, MODE_PRIVATE).getString(PREF_LAST_PKG, null);
+        Apps.App app = pkg == null ? null : Apps.load(this, pkg);
+        if (app != null) launch(app); else Toast.makeText(this, R.string.mein_not_available, Toast.LENGTH_SHORT).show();
+    }
+
     /** Schritt 5: das „Alle Apps“-Raster. */
     private void showAllApps() {
     }
@@ -316,6 +339,7 @@ public class HomeActivity extends Activity {
     protected void onResume() {
         super.onResume();
         MeinBridge.setHomeInFront(true);
+        updateLast();
     }
 
     @Override
