@@ -40,6 +40,8 @@ import java.util.Map;
 final class WallpaperStore {
     private static final String TAG = "MeinWallpaper";
     private static final String PREFS = "mein_wallpaper";
+    /** Pfirsich der Referenz für das mitgelieferte Wallpaper (berechnet ergäbe es Lila). */
+    static final int DEFAULT_SEED = 0xFFFFB68C;
     /** 1/8 der Bildschirmgröße; Radius so, dass es hochskaliert ≈ 24 dp Blur entspricht. */
     static final int GLASS_DIVISOR = 8;
     /** Leichte Kopie für „Milchglas“: 1/4 der Größe, Radius 2 (hochskaliert ≈ 4 dp statt ≈ 24 dp). */
@@ -78,7 +80,7 @@ final class WallpaperStore {
 
     /** Quellfarbe des Farbschemas (ARGB). */
     int seed() {
-        return prefs.getInt("seed", 0xFFFF8A50);
+        return prefs.getInt("seed", DEFAULT_SEED);
     }
 
     File inbox() {
@@ -101,7 +103,7 @@ final class WallpaperStore {
         o.inScaled = false;
         Bitmap b = BitmapFactory.decodeResource(ctx.getResources(), R.drawable.mein_wallpaper, o);
         try {
-            store(fit(b, false));
+            store(fit(b, false), DEFAULT_SEED);
         } catch (IOException e) {
             Log.w(TAG, "Standard-Wallpaper nicht speicherbar", e);
         }
@@ -245,6 +247,11 @@ final class WallpaperStore {
 
     /** Speichern: Bild, Glas-Kopie (1/8, weichgezeichnet), Quellfarbe; danach neue Version. */
     private void store(Bitmap screenSized) throws IOException {
+        store(screenSized, 0);
+    }
+
+    /** Wie store(Bitmap), mit fester Quellfarbe (0 = aus dem Bild berechnen). */
+    private void store(Bitmap screenSized, int fixedSeed) throws IOException {
         if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("Ordner nicht anlegbar: " + dir);
         int gw = screenSized.getWidth() / GLASS_DIVISOR, gh = screenSized.getHeight() / GLASS_DIVISOR;
         Bitmap small = Bitmap.createScaledBitmap(screenSized, gw, gh, true);
@@ -252,7 +259,7 @@ final class WallpaperStore {
         write(screenSized, Bitmap.CompressFormat.JPEG, 92, current());
         write(soft, Bitmap.CompressFormat.PNG, 100, glass());
         writeLight(screenSized);
-        int seed = seedColor(small);
+        int seed = fixedSeed != 0 ? fixedSeed : seedColor(small);
         small.recycle();
         soft.recycle();
         screenSized.recycle();

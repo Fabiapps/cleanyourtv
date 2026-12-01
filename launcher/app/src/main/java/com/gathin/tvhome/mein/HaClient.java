@@ -141,7 +141,7 @@ final class HaClient {
             for (Map.Entry<String, JSONObject> e : states.entrySet()) {
                 if (e.getKey().startsWith(domain) && "on".equals(e.getValue().optString("state"))) on++;
             }
-            return (on + " " + label).trim();
+            return (on + " " + (on == 1 ? singular(label) : label)).trim();
         }
         JSONObject s = states.get(chip.entity);
         if (s == null) return null;
@@ -167,6 +167,20 @@ final class HaClient {
             }
         }
         return (label + " " + value).trim();
+    }
+
+    /** „Lichter an“ → „Licht an“, „Lampen an“ → „Lampe an“ für die Anzahl 1. Andere Wörter bleiben. */
+    static String singular(String label) {
+        int sp = label.indexOf(' ');
+        String word = sp < 0 ? label : label.substring(0, sp);
+        String rest = sp < 0 ? "" : label.substring(sp);
+        String one;
+        if (word.equals("Lichter")) one = "Licht";
+        else if (word.equals("Lampen")) one = "Lampe";
+        else if (word.equals("Leuchten")) one = "Leuchte";
+        else if (word.equals("Geräte")) one = "Gerät";
+        else one = word;
+        return one + rest;
     }
 
     private static String number(double v) {

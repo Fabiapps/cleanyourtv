@@ -25,6 +25,7 @@ final class Apps {
         final String pkg;
         final CharSequence label;
         final Intent launch;
+        /** Ohne Bilder geladen (Raster): null, bis Images.of sie holt. */
         final Drawable banner;
         final Drawable icon;
 
@@ -57,6 +58,11 @@ final class Apps {
 
     /** Alle startbaren Apps (Leanback zuerst), ohne diesen Launcher und ohne hidden_apps, nach Name sortiert. */
     static List<App> all(Context ctx) {
+        return all(ctx, true);
+    }
+
+    /** images = false: nur Name und Start-Intent (das Raster lädt die Bilder erst für sichtbare Kacheln). */
+    static List<App> all(Context ctx, boolean images) {
         PackageManager pm = ctx.getPackageManager();
         Set<String> hidden = new HashSet<>(Arrays.asList(ctx.getResources().getStringArray(R.array.hidden_apps)));
         hidden.add(ctx.getPackageName());
@@ -70,7 +76,7 @@ final class Apps {
         }
         List<App> out = new ArrayList<>();
         for (String pkg : pkgs.keySet()) {
-            App a = load(ctx, pkg);
+            App a = load(ctx, pkg, images);
             if (a != null) out.add(a);
         }
         Collator collator = Collator.getInstance();
@@ -79,6 +85,10 @@ final class Apps {
     }
 
     static App load(Context ctx, String pkg) {
+        return load(ctx, pkg, true);
+    }
+
+    static App load(Context ctx, String pkg, boolean images) {
         PackageManager pm = ctx.getPackageManager();
         Intent launch = pm.getLeanbackLaunchIntentForPackage(pkg);
         if (launch == null) launch = pm.getLaunchIntentForPackage(pkg);
@@ -86,6 +96,7 @@ final class Apps {
         try {
             ApplicationInfo ai = pm.getApplicationInfo(pkg, 0);
             if (!ai.enabled) return null;
+            if (!images) return new App(pkg, pm.getApplicationLabel(ai), launch, null, null);
             Drawable banner = null;
             try {
                 banner = pm.getActivityBanner(launch);
@@ -96,5 +107,22 @@ final class Apps {
         } catch (PackageManager.NameNotFoundException e) {
             return null;
         }
+    }
+
+    /** Banner und Icon einer ohne Bilder geladenen App nachholen ({banner, icon}, je evtl. null). Hintergrund. */
+    static Drawable[] images(Context ctx, App app) {
+        PackageManager pm = ctx.getPackageManager();
+        Drawable banner = null, icon = null;
+        try {
+            banner = pm.getActivityBanner(app.launch);
+        } catch (PackageManager.NameNotFoundException ignored) {
+        }
+        try {
+            ApplicationInfo ai = pm.getApplicationInfo(app.pkg, 0);
+            if (banner == null) banner = pm.getApplicationBanner(ai);
+            icon = pm.getApplicationIcon(ai);
+        } catch (PackageManager.NameNotFoundException ignored) {
+        }
+        return new Drawable[]{banner, icon};
     }
 }

@@ -155,7 +155,7 @@ public class HomeActivity extends Activity {
         // Sonst schneidet der Innenabstand die vergrößerte, fokussierte Kachel am Rand ab (Ring links/oben).
         gridPage.setClipToPadding(false);
         gridPage.setPadding(dp(48), dp(28), dp(48), 0);
-        grid = new AllAppsGrid(this, palette);
+        grid = new AllAppsGrid(this, palette, worker);
         gridPage.addView(grid, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT));
         gridPage.setVisibility(View.INVISIBLE);
@@ -292,7 +292,7 @@ public class HomeActivity extends Activity {
         worker.execute(() -> {
             List<Apps.App> dock = Apps.dock(this);
             runOnUiThread(() -> showDock(dock));
-            List<Apps.App> all = Apps.all(this);
+            List<Apps.App> all = Apps.all(this, false);
             runOnUiThread(() -> {
                 if (!isDestroyed()) grid.setApps(all);
             });
@@ -763,6 +763,8 @@ public class HomeActivity extends Activity {
 
     // ---- Lebenszyklus -------------------------------------------------------------------------------
 
+    private boolean focusRowOnReturn;
+
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
@@ -789,6 +791,9 @@ public class HomeActivity extends Activity {
 
     @Override
     protected void onStop() {
+        // Über eine Pille verlassen (Einstellungen, Eingänge): bei der Rückkehr gehört der Fokus in die App-Reihe.
+        View f = getCurrentFocus();
+        focusRowOnReturn = f == pillInputs || f == pillNetwork || f == pillSettings;
         unregisterReceiver(timeTick);
         ConnectivityManager cm = getSystemService(ConnectivityManager.class);
         if (cm != null) {
@@ -804,6 +809,10 @@ public class HomeActivity extends Activity {
     protected void onResume() {
         super.onResume();
         MeinBridge.setHomeInFront(true);
+        if (focusRowOnReturn) {
+            focusRowOnReturn = false;
+            if (page < 0.5f) appRow.focusRemembered();
+        }
         updateLast();
         refreshWallpaper();
         refreshHome();

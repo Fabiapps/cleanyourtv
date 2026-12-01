@@ -2,6 +2,8 @@ package com.gathin.tvhome.mein;
 
 import android.content.Context;
 import android.graphics.Color;
+import android.graphics.drawable.Drawable;
+import android.util.LruCache;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.KeyEvent;
@@ -17,6 +19,7 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.Executor;
 import java.util.function.Consumer;
 
 /**
@@ -31,10 +34,14 @@ final class AllAppsGrid extends LinearLayout {
     private Consumer<Apps.App> onLaunch;
     private Runnable onLeaveTop;
     private int lastFocused;
+    /** Banner/Icon nur für sichtbare Kacheln laden und ein paar Bildschirme davon behalten (nicht alle Apps). */
+    private final Executor loader;
+    private final LruCache<String, Drawable[]> images = new LruCache<>(48);
 
-    AllAppsGrid(Context ctx, Palette palette) {
+    AllAppsGrid(Context ctx, Palette palette, Executor loader) {
         super(ctx);
         this.palette = palette;
+        this.loader = loader;
         setOrientation(VERTICAL);
         setClipChildren(false);
         setClipToPadding(false);
@@ -93,6 +100,7 @@ final class AllAppsGrid extends LinearLayout {
     }
 
     void setApps(List<Apps.App> apps) {
+        images.evictAll();
         adapter.apps = new ArrayList<>(apps);
         adapter.notifyDataSetChanged();
     }
@@ -124,6 +132,7 @@ final class AllAppsGrid extends LinearLayout {
     private final class Holder extends RecyclerView.ViewHolder {
         final TileView tile;
         final TextView name;
+        String boundPkg;
 
         Holder(LinearLayout item, TileView tile, TextView name) {
             super(item);
@@ -192,9 +201,30 @@ final class AllAppsGrid extends LinearLayout {
         @Override
         public void onBindViewHolder(@NonNull Holder h, int position) {
             Apps.App app = apps.get(position);
-            h.tile.setContent(app.banner, app.icon, app.label, palette.fallbackContainer(position),
-                    palette.onFallbackContainer(position));
             h.name.setText(app.label);
+            h.boundPkg = app.pkg;
+            Drawable[] img = app.banner != null || app.icon != null ? new Drawable[]{app.banner, app.icon}
+                    : images.get(app.pkg);
+            if (img != null) {
+                h.tile.setContent(img[0], img[1], app.label, palette.fallbackContainer(position),
+                        palette.onFallbackContainer(position));
+            } else {
+                // Bis das Bild da ist: nur die Kachelfläche (kein kurzes Aufblitzen der Ersatzdarstellung).
+                h.tile.setContent(null, null, "", palette.fallbackContainer(position),
+                        palette.onFallbackContainer(position));
+                Context ctx = h.tile.getContext().getApplicationContext();
+                loader.execute(() -> {
+                    Drawable[] loaded = Apps.images(ctx, app);
+                    post(() -> {
+                        images.put(app.pkg, loaded);
+                        int pos = h.getBindingAdapterPosition();
+                        if (app.pkg.equals(h.boundPkg) && pos != RecyclerView.NO_POSITION) {
+                            h.tile.setContent(loaded[0], loaded[1], app.label, palette.fallbackContainer(pos),
+                                    palette.onFallbackContainer(pos));
+                        }
+                    });
+                });
+            }
             h.name.setAlpha(h.tile.isFocused() ? 1f : 0f);
         }
 
