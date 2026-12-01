@@ -149,7 +149,7 @@ public class HaSetupActivity extends Activity implements UploadServer.Listener, 
             out.put(new JSONObject().put("id", "light.*").put("name", "Anzahl eingeschalteter Lichter"));
             for (String id : ids) {
                 if (!(id.startsWith("scene.") || id.startsWith("sensor.") || id.startsWith("binary_sensor.")
-                        || id.startsWith("climate."))) continue;
+                        || id.startsWith("climate.") || id.startsWith("switch.") || id.startsWith("image."))) continue;
                 JSONObject attr = states.get(id).optJSONObject("attributes");
                 out.put(new JSONObject().put("id", id).put("name", attr != null ? attr.optString("friendly_name", id) : id));
             }
