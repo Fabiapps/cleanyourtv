@@ -16,8 +16,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Das Banner (DESIGN.md Abschnitt 1/2): links „Zuhause“ (Home Assistant: Szenen-Symbol, Titel, aktive Szene und
- * Status-Chips, daneben die Szenen als 2×2-Block; ein Platz kann der Licht-Umschalter sein), Trennlinie, rechts „Zuletzt geöffnet“ mit Button „Öffnen“. Ohne
+ * Das Banner (DESIGN.md Abschnitt 1/2): links „Zuhause“ (Home Assistant: Szenen-Symbol, Titel, aktive Szene,
+ * Status-Chips und die Szenen als runde Symbol-Buttons, deren Name beim Fokus daneben erscheint; ein Button kann der
+ * Licht-Umschalter sein), Trennlinie, rechts „Zuletzt geöffnet“ mit Button „Öffnen“. Ohne
  * Home-Assistant-Konfiguration zeigt es nur „Zuletzt geöffnet“ über die volle Breite.
  * Glas, Höhe 180 dp, Radius 24 dp, Innenabstand 18/24 dp, Spalten 1,75 : 1 mit 24 dp Abstand.
  */
@@ -32,7 +33,7 @@ final class HomeBanner extends GlassPanel {
     private final Palette palette;
     private final Listener listener;
     private final LinearLayout home, chipRow, group;
-    private final LinearLayout[] groupRows = new LinearLayout[2];
+    private final TextView focusName;
     private final View divider;
     private final TextView sceneLine;
     private final List<PillView> sceneButtons = new ArrayList<>();
@@ -59,12 +60,9 @@ final class HomeBanner extends GlassPanel {
         setOrientation(HORIZONTAL);
         setPadding(dp(24), dp(18), dp(24), dp(18));
 
-        // ---- links: Zuhause (Info-Spalte + 2×2-Block) ----
-        home = new LinearLayout(ctx);
-        home.setOrientation(HORIZONTAL);
-        home.setClipChildren(false);
-        home.setClipToPadding(false);
-        LinearLayout info = column();
+        // ---- links: Zuhause ----
+        home = column();
+        LinearLayout info = home;
         LinearLayout titleRow = new LinearLayout(ctx);
         titleRow.setOrientation(HORIZONTAL);
         titleRow.setGravity(Gravity.CENTER_VERTICAL);
@@ -90,25 +88,26 @@ final class HomeBanner extends GlassPanel {
         LayoutParams clp = wrap();
         clp.topMargin = dp(10);
         info.addView(chipRow, clp);
-        home.addView(info, new LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
+        info.addView(new View(ctx), new LayoutParams(1, 0, 1f));
 
+        // Runde Symbol-Buttons in einer Reihe, rechts daneben der Name des fokussierten Buttons.
+        LinearLayout buttonRow = new LinearLayout(ctx);
+        buttonRow.setOrientation(HORIZONTAL);
+        buttonRow.setGravity(Gravity.CENTER_VERTICAL);
+        buttonRow.setClipChildren(false);
+        buttonRow.setClipToPadding(false);
         group = new LinearLayout(ctx);
-        group.setOrientation(VERTICAL);
-        group.setGravity(Gravity.CENTER_VERTICAL);
+        group.setOrientation(HORIZONTAL);
         group.setClipChildren(false);
-        for (int r = 0; r < 2; r++) {
-            LinearLayout row = new LinearLayout(ctx);
-            row.setOrientation(HORIZONTAL);
-            row.setClipChildren(false);
-            LayoutParams rlp = wrap();
-            if (r > 0) rlp.topMargin = dp(GAP);
-            group.addView(row, rlp);
-            groupRows[r] = row;
-        }
-        LayoutParams glp = new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT);
-        glp.setMarginStart(dp(12));
-        home.addView(group, glp);
-        addView(home, new LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1.75f));
+        buttonRow.addView(group, wrap());
+        focusName = text("", 13, 600, palette.onSurface);
+        focusName.setAlpha(0f);
+        focusName.setMaxLines(1);
+        LayoutParams flp = wrap();
+        flp.setMarginStart(dp(14));
+        buttonRow.addView(focusName, flp);
+        info.addView(buttonRow, wrap());
+        addView(home, new LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1.2f));
 
         // ---- Trennlinie ----
         divider = new View(ctx);
@@ -159,39 +158,39 @@ final class HomeBanner extends GlassPanel {
         return !sceneButtons.isEmpty();
     }
 
-    private static final float BUTTON_W = 150, BUTTON_H = 44, GAP = 6, CORNER = 12;
+    private static final float BUTTON = 48, ICON = 22, GAP = 12, SELECTED_CORNER = 15;
 
-    /**
-     * Szenen aus Home Assistant als 2×2-Block (Reihe für Reihe); leer: linke Seite ausblenden („Zuletzt geöffnet“
-     * über die volle Breite).
-     */
+    /** Szenen aus Home Assistant als runde Symbol-Buttons; leer: linke Seite ausblenden („Zuletzt geöffnet“ voll). */
     void setScenes(List<HaConfig.Scene> scenes) {
-        for (LinearLayout row : groupRows) row.removeAllViews();
+        group.removeAllViews();
         sceneButtons.clear();
         sceneNames.clear();
         sceneToggle.clear();
         for (int i = 0; i < scenes.size(); i++) {
             final int index = i;
             HaConfig.Scene s = scenes.get(i);
-            PillView b = new PillView(getContext()).text(s.name, 12, 550).padding(14);
+            PillView b = new PillView(getContext()).text("", 12, 550);
             b.filled(palette.secondaryContainer, palette.onSecondaryContainer);
-            b.icon(getContext().getDrawable(HaConfig.iconRes(s.isToggle() ? "licht" : s.icon)), 14, 8);
-            b.ringInside();   // 6 dp Abstand im Block: Ring innen, keine Vergrößerung
-            b.corners(dp(CORNER), dp(CORNER));
-            b.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+            b.icon(getContext().getDrawable(HaConfig.iconRes(s.isToggle() ? "licht" : s.icon)), ICON, 0);
+            int side = (int) ((BUTTON - ICON) / 2);
+            b.setPaddingRelative(dp(side), 0, dp(side), 0);
+            b.setContentDescription(s.name);
+            b.corners(PillView.FULL, PillView.FULL);
             b.setOnClickListener(v -> listener.onScene(index));
             b.setOnFocusChangeListener((v, has) -> {
                 if (has) {
                     lastFocusedScene = index;
                     openWasLast = false;
+                    focusName.setText(sceneNames.get(index));
                 }
+                Springs.to(focusName, androidx.dynamicanimation.animation.DynamicAnimation.ALPHA,
+                        has || anySceneFocused() ? 1f : 0f, Springs.FAST_EFFECTS);
             });
-            // Links aus der linken Spalte fällt nicht in die Info-Spalte (dort ist nichts fokussierbar).
             b.setOnKeyListener((v, keyCode, event) -> event.getAction() == KeyEvent.ACTION_DOWN
-                    && keyCode == KeyEvent.KEYCODE_DPAD_LEFT && index % 2 == 0);
-            LayoutParams lp = new LayoutParams(dp(BUTTON_W), dp(BUTTON_H));
-            if (i % 2 == 1) lp.setMarginStart(dp(GAP));
-            groupRows[Math.min(1, i / 2)].addView(b, lp);
+                    && keyCode == KeyEvent.KEYCODE_DPAD_LEFT && index == 0);
+            LayoutParams lp = new LayoutParams(dp(BUTTON), dp(BUTTON));
+            if (i > 0) lp.setMarginStart(dp(GAP));
+            group.addView(b, lp);
             sceneButtons.add(b);
             sceneNames.add(s.name);
             sceneToggle.add(s.isToggle());
@@ -203,7 +202,12 @@ final class HomeBanner extends GlassPanel {
         lastFocusedScene = Math.min(lastFocusedScene, Math.max(0, scenes.size() - 1));
         int keep = selected;
         selected = -1;
-        if (show) select(keep >= 0 && keep < scenes.size() ? keep : firstScene(), false);
+        if (keep >= 0 && keep < scenes.size()) select(keep, false); else clearSelection("", false);
+    }
+
+    private boolean anySceneFocused() {
+        for (PillView b : sceneButtons) if (b.isFocused()) return true;
+        return false;
     }
 
     /** Anzahl eingeschalteter Lichter (aus onResume); ändert die Beschriftung des Licht-Umschalters. */
@@ -219,25 +223,12 @@ final class HomeBanner extends GlassPanel {
 
     private void updateToggleLabels() {
         for (int i = 0; i < sceneButtons.size(); i++) {
-            if (sceneToggle.get(i)) sceneButtons.get(i).setText(lightsOn > 0 ? "Alle aus" : "Alle an");
+            if (!sceneToggle.get(i)) continue;
+            String name = lightsOn > 0 ? "Alle Lichter aus" : "Alle Lichter an";
+            sceneNames.set(i, name);
+            sceneButtons.get(i).setContentDescription(name);
+            if (sceneButtons.get(i).isFocused()) focusName.setText(name);
         }
-    }
-
-    private int firstScene() {
-        for (int i = 0; i < sceneToggle.size(); i++) if (!sceneToggle.get(i)) return i;
-        return -1;
-    }
-
-    /** Hoch/Runter innerhalb des 2×2-Blocks; false, wenn es dort nicht weitergeht (dann wechselt die Ebene). */
-    boolean moveInGroup(View focused, boolean up) {
-        int i = sceneButtons.indexOf(focused);
-        if (i < 0) return false;
-        int target = up ? i - 2 : i + 2;
-        if (!up && target >= sceneButtons.size() && i / 2 == 0 && sceneButtons.size() > 2) {
-            target = sceneButtons.size() - 1;   // drei Szenen: von rechts oben nach links unten
-        }
-        if (target < 0 || target >= sceneButtons.size()) return false;
-        return sceneButtons.get(target).requestFocus();
     }
 
     /** Status-Chips (fertige Texte); leer: Zeile ausblenden. */
@@ -260,19 +251,30 @@ final class HomeBanner extends GlassPanel {
         return selected;
     }
 
-    /** Szene auswählen: volle Pille in primary, die anderen abgerundete Rechtecke (fastSpatial); Form morpht. */
+    /** Szene auswählen: Button in primary, Kreis → abgerundetes Quadrat (fastSpatial); das Titel-Symbol morpht. */
     void select(int index, boolean animate) {
         if (index < 0 || index >= sceneButtons.size() || index == selected || sceneToggle.get(index)) return;
         selected = index;
         icon.setShape(index, animate);
         sceneLine.setText("Szene: " + sceneNames.get(index));
-        float full = PillView.FULL, corner = Ui.dpf(getContext(), CORNER);
+        styleButtons(animate);
+    }
+
+    /** Keine Szene aktiv (z. B. nach „Alle Lichter aus“): alle Buttons rund in der Containerfarbe. */
+    void clearSelection(String line, boolean animate) {
+        boolean changed = selected != -1;
+        selected = -1;
+        sceneLine.setText(line);
+        if (changed || !animate) styleButtons(animate);
+    }
+
+    private void styleButtons(boolean animate) {
+        float corner = Ui.dpf(getContext(), SELECTED_CORNER);
         for (int i = 0; i < sceneButtons.size(); i++) {
             PillView b = sceneButtons.get(i);
-            boolean on = i == index;
-            float r = on ? full : corner;
+            boolean on = i == selected;
+            float r = on ? corner : PillView.FULL;
             if (on) b.filled(palette.primary, palette.onPrimary); else b.filled(palette.secondaryContainer, palette.onSecondaryContainer);
-            Fonts.apply(b, on ? 700 : 550);
             if (animate) b.animateCorners(r, r); else b.corners(r, r);
         }
     }
@@ -297,7 +299,7 @@ final class HomeBanner extends GlassPanel {
         int soft = darkText ? Palette.withAlpha(palette.surface, 0.72f) : palette.onSurfaceVariant;
         float r = Ui.dpf(getContext(), 2), dy = Ui.dpf(getContext(), 1);
         int shadow = darkText ? 0x40FFFFFF : 0x80000000;
-        for (TextView t : new TextView[]{title, lastName}) {
+        for (TextView t : new TextView[]{title, lastName, focusName}) {
             t.setTextColor(strong);
             t.setShadowLayer(r, 0, dy, shadow);
         }

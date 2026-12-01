@@ -113,6 +113,13 @@
             android:screenOrientation="landscape"
             android:theme="@style/Theme.MeinHome" />
         <activity
+            android:name=".mein.GuestWifiActivity"
+            android:exported="false"
+            android:taskAffinity="com.gathin.tvhome.einstellungen"
+            android:excludeFromRecents="true"
+            android:screenOrientation="landscape"
+            android:theme="@style/Theme.MeinHome" />
+        <activity
             android:name=".mein.HaSetupActivity"
             android:exported="false"
             android:taskAffinity="com.gathin.tvhome.einstellungen"

@@ -363,7 +363,8 @@ public class HomeActivity extends Activity {
         if (!key.toString().equals(shownScenes)) {
             shownScenes = key.toString();
             banner.setScenes(scenes);
-            banner.select(config.activeScene(), false);
+            if (config.activeScene() >= 0) banner.select(config.activeScene(), false);
+            else banner.clearSelection("", false);
             banner.setChips(new java.util.ArrayList<>());
         }
         if (!config.configured()) return;
@@ -373,6 +374,7 @@ public class HomeActivity extends Activity {
             String token = config.token();
             List<String> texts = new java.util.ArrayList<>();
             int latest = -1, lights = -1;
+            long latestTime = 0;
             try {
                 if (token == null) throw new HaClient.HaException("Token fehlt");
                 java.util.Map<String, org.json.JSONObject> states = new HaClient(url, token).states();
@@ -381,12 +383,16 @@ public class HomeActivity extends Activity {
                     if (t != null) texts.add(t);
                 }
                 latest = HaClient.latestScene(scenes, states);
+                if (latest >= 0) latestTime = HaClient.sceneTime(scenes.get(latest).entity, states);
                 lights = HaClient.lightsOn(states);
             } catch (HaClient.HaException e) {
                 texts.clear();
                 texts.add("Home Assistant nicht erreichbar");
             }
-            int active = latest, lightCount = lights;
+            // Nach dem Licht-Umschalter gilt eine Szene erst wieder, wenn sie danach ausgelöst wurde.
+            int active = latest >= 0 && latestTime > config.lightsToggledAt() ? latest : -1;
+            boolean toggledLast = latest >= 0 && active < 0;
+            int lightCount = lights;
             runOnUiThread(() -> {
                 if (isDestroyed()) return;
                 banner.setChips(texts);
@@ -394,6 +400,8 @@ public class HomeActivity extends Activity {
                 if (active >= 0) {
                     config.setActiveScene(active);
                     banner.select(active, true);
+                } else if (toggledLast) {
+                    banner.clearSelection(lightCount > 0 ? "Alle Lichter an" : "Alle Lichter aus", true);
                 }
             });
         });
@@ -436,6 +444,8 @@ public class HomeActivity extends Activity {
     private void toggleLights(HaConfig config) {
         boolean on = banner.lightsOn() == 0;
         String url = config.url();
+        config.setLightsToggled(System.currentTimeMillis());
+        banner.clearSelection(on ? "Alle Lichter an" : "Alle Lichter aus", true);
         banner.setLightsOn(on ? 1 : 0);   // sofort umbeschriften; refreshHome setzt die echte Zahl
         haWorker.execute(() -> {
             String error = null;
@@ -666,7 +676,6 @@ public class HomeActivity extends Activity {
                     if (!up && !(banner.focusable() && banner.focusRemembered())) appRow.focusRemembered();
                     return true;
                 case BANNER:
-                    if (banner.moveInGroup(getCurrentFocus(), up)) return true;
                     if (up) focusPills(); else appRow.focusRemembered();
                     return true;
                 case ROW:
@@ -756,6 +765,10 @@ public class HomeActivity extends Activity {
         MenuPopup menu = new MenuPopup(this, palette, glass);
         menu.add(getDrawable(R.drawable.ic_settings), getString(R.string.mein_tv_settings), null,
                 () -> open(MeinBridge.systemSettings(this, Settings.ACTION_SETTINGS)));
+        if (new HaConfig(this).configured()) {
+            menu.add(getDrawable(R.drawable.ic_wifi), "Gäste-WLAN", null, () -> open(new Intent(this,
+                    GuestWifiActivity.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK)));
+        }
         menu.add(getDrawable(R.drawable.ic_home_settings), getString(R.string.mein_launcher_settings), null,
                 this::openLauncherSettings);
         menu.show(pillSettings, 240);

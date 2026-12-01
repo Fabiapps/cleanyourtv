@@ -110,7 +110,16 @@ final class HaConfig {
     }
 
     void setActiveScene(int index) {
-        prefs.edit().putInt("active", index).apply();
+        prefs.edit().putInt("active", index).putLong("toggled_at", 0).apply();
+    }
+
+    /** Wann der Licht-Umschalter zuletzt gedrückt wurde (ms): danach gilt keine Szene mehr als aktiv. */
+    long lightsToggledAt() {
+        return prefs.getLong("toggled_at", 0);
+    }
+
+    void setLightsToggled(long when) {
+        prefs.edit().putLong("toggled_at", when).putInt("active", -1).apply();
     }
 
     /** Für die Einrichtungsseite: alles außer dem Token. */

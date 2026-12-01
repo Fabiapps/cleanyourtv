@@ -109,6 +109,55 @@ final class HaClient {
     }
 
     private String request(String method, String path, String json) throws HaException {
+        return new String(requestBytes(method, path, json, "application/json"), StandardCharsets.UTF_8);
+    }
+
+    /** Ein Bild aus Home Assistant (z. B. entity_picture einer image.*-Entity), höchstens 8 MB. */
+    byte[] image(String path) throws HaException {
+        return requestBytes("GET", path, null, "image/*");
+    }
+
+    /** Schalter an oder aus (switch.turn_on / turn_off). */
+    void setSwitch(String entity, boolean on) throws HaException {
+        try {
+            request("POST", "/api/services/switch/" + (on ? "turn_on" : "turn_off"),
+                    new JSONObject().put("entity_id", entity).toString());
+        } catch (JSONException e) {
+            throw new HaException("Interner Fehler");
+        }
+    }
+
+    /**
+     * Gäste-WLAN der FRITZ!Box (Integration FRITZ!Box Tools): {QR-Bild image.*, Schalter switch.*}, je evtl. null.
+     * Erkannt am Wort „Gast“/„Guest“ in Entity-ID oder Name; der Schalter muss ein WLAN-Schalter sein.
+     */
+    static String[] guestWifi(Map<String, JSONObject> states) {
+        String image = null, sw = null;
+        for (Map.Entry<String, JSONObject> e : states.entrySet()) {
+            String id = e.getKey();
+            JSONObject attr = e.getValue().optJSONObject("attributes");
+            String text = (id + " " + (attr != null ? attr.optString("friendly_name") : "")).toLowerCase(Locale.ROOT);
+            boolean guest = text.contains("gast") || text.contains("guest");
+            if (!guest) continue;
+            if (id.startsWith("image.") && image == null) image = id;
+            if (id.startsWith("switch.") && sw == null && (text.contains("wi_fi") || text.contains("wlan")
+                    || text.contains("wi-fi") || text.contains("wifi"))) sw = id;
+        }
+        return new String[]{image, sw};
+    }
+
+    /** Zeitpunkt eines Szenen-Zustands (ISO-8601, Zeit der letzten Aktivierung) in ms; 0, wenn keiner. */
+    static long sceneTime(String entity, Map<String, JSONObject> states) {
+        JSONObject s = states.get(entity);
+        if (s == null) return 0;
+        try {
+            return java.time.OffsetDateTime.parse(s.optString("state")).toInstant().toEpochMilli();
+        } catch (RuntimeException e) {
+            return 0;
+        }
+    }
+
+    private byte[] requestBytes(String method, String path, String json, String accept) throws HaException {
         HttpURLConnection c = null;
         try {
             c = (HttpURLConnection) new URL(base + path).openConnection();
@@ -117,7 +166,7 @@ final class HaClient {
             c.setRequestMethod(method);
             c.setInstanceFollowRedirects(false);
             c.setRequestProperty("Authorization", "Bearer " + token);
-            c.setRequestProperty("Accept", "application/json");
+            c.setRequestProperty("Accept", accept);
             if (json != null) {
                 c.setDoOutput(true);
                 c.setRequestProperty("Content-Type", "application/json");
@@ -136,7 +185,7 @@ final class HaClient {
                     b.write(buf, 0, n);
                     if (b.size() > 8 * 1024 * 1024) throw new HaException("Antwort zu groß");
                 }
-                return b.toString(StandardCharsets.UTF_8.name());
+                return b.toByteArray();
             }
         } catch (IOException e) {
             throw new HaException("Home Assistant nicht erreichbar.");
