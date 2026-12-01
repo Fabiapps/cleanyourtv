@@ -369,10 +369,14 @@ public class HomeActivity extends Activity {
         }
         if (!config.configured()) return;
         List<HaConfig.Chip> chips = config.chips();
+        List<HaConfig.Chip> statusConfig = config.status();
+        banner.setStatusEnabled(config.configured() && !statusConfig.isEmpty());
         String url = config.url();
         haWorker.execute(() -> {
             String token = config.token();
             List<String> texts = new java.util.ArrayList<>();
+            List<HaClient.Status> status = new java.util.ArrayList<>();
+            boolean reachable = true;
             int latest = -1, lights = -1;
             long latestTime = 0;
             try {
@@ -385,17 +389,24 @@ public class HomeActivity extends Activity {
                 latest = HaClient.latestScene(scenes, states);
                 if (latest >= 0) latestTime = HaClient.sceneTime(scenes.get(latest).entity, states);
                 lights = HaClient.lightsOn(states);
+                for (HaConfig.Chip c : statusConfig) {
+                    HaClient.Status st = HaClient.status(c, states);
+                    if (st != null) status.add(st);
+                }
             } catch (HaClient.HaException e) {
                 texts.clear();
                 texts.add("Home Assistant nicht erreichbar");
+                reachable = false;
             }
             // Nach dem Licht-Umschalter gilt eine Szene erst wieder, wenn sie danach ausgelöst wurde.
             int active = latest >= 0 && latestTime > config.lightsToggledAt() ? latest : -1;
             boolean toggledLast = latest >= 0 && active < 0;
             int lightCount = lights;
+            List<HaClient.Status> statusShown = reachable ? status : null;
             runOnUiThread(() -> {
                 if (isDestroyed()) return;
                 banner.setChips(texts);
+                banner.setStatus(statusShown);
                 if (lightCount >= 0) banner.setLightsOn(lightCount);
                 if (active >= 0) {
                     config.setActiveScene(active);
@@ -413,6 +424,18 @@ public class HomeActivity extends Activity {
         List<HaConfig.Scene> scenes = config.scenes();
         if (!config.configured() || index >= scenes.size()) return;
         if (scenes.get(index).isToggle()) {
+            HaConfig.Scene toggle = scenes.get(index);
+            // „An“ mit hinterlegter Szene: diese Szene auslösen (z. B. Gemütlich), damit sie auch markiert ist.
+            if (banner.lightsOn() == 0 && !toggle.onScene.isEmpty()) {
+                for (int i = 0; i < scenes.size(); i++) {
+                    if (scenes.get(i).entity.equals(toggle.onScene)) {
+                        banner.setLightsOn(1);
+                        triggerScene(i);
+                        banner.postDelayed(this::refreshHome, 1200);
+                        return;
+                    }
+                }
+            }
             toggleLights(config);
             return;
         }

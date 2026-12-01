@@ -2,7 +2,7 @@ mein-launcher – Fremdbestandteile
 
 - CleanYourTV-Launcher (Basis), MIT-Lizenz, siehe LICENSE im Repository.
 - Roboto Flex, SIL Open Font License 1.1, siehe RobotoFlex-OFL.txt.
-- Material Icons von Google (tune, tv und weitere mein_ic_*-Symbole), Apache License 2.0:
+- Material Icons und Material Symbols von Google (tune, tv und weitere mein_ic_*-Symbole), Apache License 2.0:
   https://www.apache.org/licenses/LICENSE-2.0
 - Material Color Utilities (Java) von Google, Apache License 2.0, siehe MaterialColorUtilities-LICENSE.txt.
 - ZXing core (QR-Code), Apache License 2.0: https://github.com/zxing/zxing

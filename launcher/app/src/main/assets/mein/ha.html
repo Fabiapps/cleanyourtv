@@ -55,6 +55,13 @@
       <div id="scenes"></div>
     </div>
     <div class="card">
+      <h2>Wohnung (bis zu 8)</h2>
+      <div class="hint">Bezeichnung · Entity. Am TV höchstens drei, Hinweise zuerst. Immer sichtbar: CO₂ (ab 1000 ppm „lüften“),
+        Luftfeuchte (ab 70 %), Bodenfeuchte (unter 30 % „gießen“), Temperatur. Nur wenn etwas los ist: Saugroboter (vacuum.…),
+        Verbindung getrennt, Fenster/Tür offen, Wasser, Rauch, Probleme.</div>
+      <div id="status"></div>
+    </div>
+    <div class="card">
       <h2>Status-Chips (bis zu 3)</h2>
       <div class="hint">Bezeichnung · Entity. Beispiele: „Wohnzimmer“ + sensor.temperatur → „Wohnzimmer 21 °C“;
         „Fenster“ + binary_sensor.fenster → „Fenster zu“; „Lichter an“ + light.* → „2 Lichter an“.</div>
@@ -67,7 +74,7 @@
   <datalist id="chipList"></datalist>
 </main>
 <script>
-  const ICONS = [['film','Film'],['licht','Licht'],['sonne','Sonne'],['aus','Aus'],['haus','Haus'],['arbeit','Arbeit']];
+  const ICONS = [['film','Film'],['licht','Licht'],['sonne','Sonne'],['aus','Aus'],['haus','Haus'],['arbeit','Arbeit'],['sofa','Sofa'],['lampe','Schreibtischlampe']];
   const $ = id => document.getElementById(id);
   let pin = '';
   function say(t, err) { $('status').textContent = t; $('status').className = err ? 'err' : ''; }
@@ -82,7 +89,14 @@
     const [n, e, i] = d.children;
     ICONS.forEach(([k, l]) => { const o = document.createElement('option'); o.value = k; o.textContent = l; i.appendChild(o); });
     n.value = s.name || ''; e.value = s.entity || ''; i.value = s.icon || 'haus';
+    if (s.on) d.dataset.on = s.on;   // Licht-Umschalter: Szene für „an“ (wird beim Speichern mitgegeben)
     $('scenes').appendChild(d);
+  }
+  function statusRow(c) {
+    const d = document.createElement('div'); d.className = 'row2';
+    d.innerHTML = '<input placeholder="Bezeichnung"><input placeholder="sensor.… / vacuum.… / binary_sensor.…" list="chipList" autocapitalize="off">';
+    d.children[0].value = c.label || ''; d.children[1].value = c.entity || '';
+    $('status').appendChild(d);
   }
   function chipRow(c) {
     const d = document.createElement('div'); d.className = 'row2';
@@ -99,6 +113,7 @@
       $('token').placeholder = c.tokenSet ? 'gespeichert – leer lassen, um ihn zu behalten' : 'Token einfügen';
       const sc = c.scenes || []; for (let k = 0; k < 4; k++) sceneRow(sc[k] || {});
       const ch = c.chips || []; for (let k = 0; k < 3; k++) chipRow(ch[k] || {});
+      const st = c.status || []; for (let k = 0; k < 8; k++) statusRow(st[k] || {});
       $('step1').classList.add('hidden'); $('step2').classList.remove('hidden'); say('');
     }).catch(e => say(e.message, true));
   });
@@ -117,12 +132,15 @@
     }).catch(e => say(e.message, true));
   });
   $('save').addEventListener('click', () => {
-    const scenes = [...$('scenes').children].map(r => ({ name: r.children[0].value.trim(), entity: r.children[1].value.trim(), icon: r.children[2].value }))
+    const scenes = [...$('scenes').children].map(r => Object.assign({ name: r.children[0].value.trim(), entity: r.children[1].value.trim(), icon: r.children[2].value },
+      r.dataset.on && r.children[1].value.trim() === 'light.*' ? { on: r.dataset.on } : {}))
       .filter(s => s.name && s.entity);
     const chips = [...$('chips').children].map(r => ({ label: r.children[0].value.trim(), entity: r.children[1].value.trim() }))
       .filter(c => c.entity);
     $('save').disabled = true; say('Prüft die Verbindung …');
-    api('POST', '/config', { url: $('url').value, token: $('token').value, scenes, chips })
+    const status = [...$('status').children].map(r => ({ label: r.children[0].value.trim(), entity: r.children[1].value.trim() }))
+      .filter(c => c.entity);
+    api('POST', '/config', { url: $('url').value, token: $('token').value, scenes, chips, status })
       .then(t => { say(t); })
       .catch(e => { say(e.message, true); $('save').disabled = false; });
   });

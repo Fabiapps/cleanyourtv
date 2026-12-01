@@ -149,9 +149,13 @@ public class HaSetupActivity extends Activity implements UploadServer.Listener, 
             out.put(new JSONObject().put("id", "light.*").put("name", "Anzahl eingeschalteter Lichter"));
             for (String id : ids) {
                 if (!(id.startsWith("scene.") || id.startsWith("sensor.") || id.startsWith("binary_sensor.")
-                        || id.startsWith("climate.") || id.startsWith("switch.") || id.startsWith("image."))) continue;
+                        || id.startsWith("climate.") || id.startsWith("switch.") || id.startsWith("image.") || id.startsWith("vacuum.")
+                        || id.startsWith("device_tracker."))) continue;
                 JSONObject attr = states.get(id).optJSONObject("attributes");
-                out.put(new JSONObject().put("id", id).put("name", attr != null ? attr.optString("friendly_name", id) : id));
+                out.put(new JSONObject().put("id", id).put("name", attr != null ? attr.optString("friendly_name", id) : id)
+                        .put("state", states.get(id).optString("state"))
+                        .put("class", attr != null ? attr.optString("device_class") : "")
+                        .put("unit", attr != null ? attr.optString("unit_of_measurement") : ""));
             }
             return json(out.toString());
         } catch (HaClient.HaException e) {
@@ -175,8 +179,10 @@ public class HaSetupActivity extends Activity implements UploadServer.Listener, 
         }
         JSONArray scenes = req.optJSONArray("scenes");
         JSONArray chips = req.optJSONArray("chips");
+        JSONArray statusItems = req.optJSONArray("status");
         try {
-            config.save(url, newToken, scenes != null ? scenes : new JSONArray(), chips != null ? chips : new JSONArray());
+            config.save(url, newToken, scenes != null ? scenes : new JSONArray(), chips != null ? chips : new JSONArray(),
+                    statusItems != null ? statusItems : new JSONArray());
         } catch (GeneralSecurityException e) {
             return text(500, "Token ließ sich nicht verschlüsseln. Nichts gespeichert.");
         }

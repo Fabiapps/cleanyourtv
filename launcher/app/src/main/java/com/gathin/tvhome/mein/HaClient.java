@@ -209,6 +209,7 @@ final class HaClient {
             for (Map.Entry<String, JSONObject> e : states.entrySet()) {
                 if (e.getKey().startsWith(domain) && "on".equals(e.getValue().optString("state"))) on++;
             }
+            if (on == 0) return null;   // nichts an: Chip ausblenden
             return (on + " " + (on == 1 ? singular(label) : label)).trim();
         }
         JSONObject s = states.get(chip.entity);
@@ -249,6 +250,115 @@ final class HaClient {
         else if (word.equals("Geräte")) one = "Gerät";
         else one = word;
         return one + rest;
+    }
+
+    // ---- „Wohnung“ --------------------------------------------------------------------------------------
+
+    /** Ein Eintrag für „Wohnung“: Symbol, Text, Hinweis (alert: braucht Aufmerksamkeit, kommt nach vorn). */
+    static final class Status {
+        final String icon, text;
+        final boolean alert;
+
+        Status(String icon, String text, boolean alert) {
+            this.icon = icon;
+            this.text = text;
+            this.alert = alert;
+        }
+    }
+
+    /**
+     * Was ein Eintrag gerade zu sagen hat, oder null (nichts zu melden / nicht erreichbar). Messwerte (CO₂, Feuchte,
+     * Temperatur, Bodenfeuchte) stehen immer da und werden bei Grenzwerten zum Hinweis. Zustände (Saugroboter,
+     * Verbindung, Fenster, Wasser, Rauch) erscheinen nur, wenn etwas los ist.
+     */
+    static Status status(HaConfig.Chip item, Map<String, JSONObject> states) {
+        JSONObject s = states.get(item.entity);
+        if (s == null) return null;
+        String state = s.optString("state");
+        if ("unavailable".equals(state) || "unknown".equals(state)) return null;
+        JSONObject attr = s.optJSONObject("attributes");
+        if (attr == null) attr = new JSONObject();
+        String dc = attr.optString("device_class");
+        String label = item.label.isEmpty() ? attr.optString("friendly_name", item.entity) : item.label;
+        String id = item.entity;
+        if (id.startsWith("vacuum.")) return vacuum(label, id.substring("vacuum.".length()), state, states);
+        if (id.startsWith("binary_sensor.")) {
+            boolean on = "on".equals(state);
+            switch (dc) {
+                case "connectivity":
+                    return on ? null : new Status("wifi_off", label + " getrennt", true);
+                case "window": case "door": case "opening": case "garage_door":
+                    return on ? new Status("window", label + " offen", true) : null;
+                case "moisture":
+                    return on ? new Status("drop", label + ": Wasser!", true) : null;
+                case "problem": case "smoke": case "gas": case "safety": case "carbon_monoxide":
+                    return on ? new Status("warning", label, true) : null;
+                default:
+                    return on ? new Status("check", label, false) : null;
+            }
+        }
+        if (id.startsWith("switch.") || id.startsWith("light.") || id.startsWith("input_boolean.")) {
+            return "on".equals(state) ? new Status("check", label + " an", false) : null;
+        }
+        double v;
+        try {
+            v = Double.parseDouble(state);
+        } catch (NumberFormatException e) {
+            return new Status("check", label + " " + state, false);
+        }
+        String unit = attr.optString("unit_of_measurement");
+        String value = number(v) + (unit.isEmpty() ? "" : " " + unit);
+        switch (dc) {
+            case "carbon_dioxide":
+                return v >= 1000 ? new Status("air", label + " " + value + " · lüften", true)
+                        : new Status("air", label + " " + value, false);
+            case "humidity":
+                return v >= 70 ? new Status("drop", label + " " + value + " · lüften", true)
+                        : new Status("drop", label + " " + value, false);
+            case "moisture":
+                return v < 30 ? new Status("plant", label + " " + value + " · gießen", true)
+                        : new Status("plant", label + " " + value, false);
+            case "temperature":
+                return new Status("thermo", label + " " + value, false);
+            default:
+                return new Status("check", label + " " + value, false);
+        }
+    }
+
+    /** Saugroboter: nur wenn er fährt, einen Fehler hat oder eins seiner Problem-Signale (Tanks, Wasser) an ist. */
+    private static Status vacuum(String label, String prefix, String state, Map<String, JSONObject> states) {
+        if ("error".equals(state)) return new Status("warning", label + ": Fehler", true);
+        for (Map.Entry<String, JSONObject> e : states.entrySet()) {
+            String id = e.getKey();
+            if (!id.startsWith("binary_sensor." + prefix + "_") || !"on".equals(e.getValue().optString("state"))) continue;
+            JSONObject a = e.getValue().optJSONObject("attributes");
+            if (a == null || !"problem".equals(a.optString("device_class"))) continue;
+            return new Status("warning", label + ": " + problemName(a.optString("friendly_name"), states.get("vacuum." + prefix)), true);
+        }
+        String room = "";
+        for (String suffix : new String[]{"_aktueller_raum", "_current_room"}) {
+            JSONObject r = states.get("sensor." + prefix + suffix);
+            if (r != null && !r.optString("state").isEmpty() && !"unknown".equals(r.optString("state"))) {
+                room = " · " + r.optString("state");
+                break;
+            }
+        }
+        switch (state) {
+            case "cleaning": return new Status("vacuum", label + " saugt" + room, false);
+            case "returning": return new Status("vacuum", label + " fährt zurück", false);
+            case "paused": return new Status("vacuum", label + " pausiert" + room, false);
+            default: return null;
+        }
+    }
+
+    /** „Qrevo Curv 2 Flow Dock Frischwassertank“ → „Frischwassertank prüfen“ (Gerätename und „Dock“ weg). */
+    private static String problemName(String friendly, JSONObject vacuum) {
+        String device = vacuum == null ? "" : vacuum.optJSONObject("attributes") == null ? ""
+                : vacuum.optJSONObject("attributes").optString("friendly_name");
+        String n = friendly;
+        if (!device.isEmpty() && n.startsWith(device)) n = n.substring(device.length()).trim();
+        if (n.startsWith("Dock ")) n = n.substring(5);
+        return n + " prüfen";
     }
 
     private static String number(double v) {

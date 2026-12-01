@@ -16,19 +16,26 @@ import java.util.List;
  * scene.*-Entity, Icon) und Status-Chips (Bezeichnung, Entity). Ohne URL oder Token gilt HA als nicht eingerichtet.
  */
 final class HaConfig {
-    static final int MAX_SCENES = 4, MAX_CHIPS = 3;
+    static final int MAX_SCENES = 4, MAX_CHIPS = 3, MAX_STATUS = 8;
     /** Icons, die eine Szene haben kann (Schlüssel in der Konfiguration). */
-    static final String[] ICONS = {"film", "licht", "sonne", "aus", "haus", "arbeit"};
+    static final String[] ICONS = {"film", "licht", "sonne", "aus", "haus", "arbeit", "sofa", "lampe"};
     /** Statt einer Szene: alle Lichter an/aus (light.turn_on/turn_off für alle). */
     static final String LIGHTS_TOGGLE = "light.*";
 
     static final class Scene {
         final String name, entity, icon;
+        /** Nur beim Licht-Umschalter: Szene, die „an“ auslöst (leer: alle Lichter einfach einschalten). */
+        final String onScene;
 
         Scene(String name, String entity, String icon) {
+            this(name, entity, icon, "");
+        }
+
+        Scene(String name, String entity, String icon, String onScene) {
             this.name = name;
             this.entity = entity;
             this.icon = icon;
+            this.onScene = onScene;
         }
 
         /** Kein Szenen-Zustand, sondern der Licht-Umschalter (wird nie „aktive Szene“). */
@@ -83,7 +90,22 @@ final class HaConfig {
             for (int i = 0; i < a.length() && out.size() < MAX_SCENES; i++) {
                 JSONObject o = a.getJSONObject(i);
                 String name = o.optString("name").trim(), entity = o.optString("entity").trim();
-                if (!name.isEmpty() && (entity.startsWith("scene.") || entity.equals(LIGHTS_TOGGLE))) out.add(new Scene(name, entity, o.optString("icon", "haus")));
+                if (!name.isEmpty() && (entity.startsWith("scene.") || entity.equals(LIGHTS_TOGGLE))) out.add(new Scene(name, entity, o.optString("icon", "haus"), o.optString("on").trim()));
+            }
+        } catch (JSONException ignored) {
+        }
+        return out;
+    }
+
+    /** Einträge für „Wohnung“ (Bezeichnung + Entity; gleiche Form wie Chips, eigene Liste). */
+    List<Chip> status() {
+        List<Chip> out = new ArrayList<>();
+        try {
+            JSONArray a = new JSONArray(prefs.getString("status", "[]"));
+            for (int i = 0; i < a.length() && out.size() < MAX_STATUS; i++) {
+                JSONObject o = a.getJSONObject(i);
+                String entity = o.optString("entity").trim();
+                if (!entity.isEmpty()) out.add(new Chip(o.optString("label").trim(), entity));
             }
         } catch (JSONException ignored) {
         }
@@ -129,13 +151,15 @@ final class HaConfig {
         o.put("tokenSet", hasToken());
         o.put("scenes", new JSONArray(prefs.getString("scenes", defaultScenes().toString())));
         o.put("chips", new JSONArray(prefs.getString("chips", "[]")));
+        o.put("status", new JSONArray(prefs.getString("status", "[]")));
         return o;
     }
 
     /** Speichern; token leer heißt: bisherigen behalten. */
-    void save(String url, String token, JSONArray scenes, JSONArray chips) throws GeneralSecurityException {
+    void save(String url, String token, JSONArray scenes, JSONArray chips, JSONArray status)
+            throws GeneralSecurityException {
         SharedPreferences.Editor e = prefs.edit().putString("url", url).putString("scenes", scenes.toString())
-                .putString("chips", chips.toString());
+                .putString("chips", chips.toString()).putString("status", status.toString());
         if (token != null && !token.isEmpty()) e.putString("token", TokenVault.encrypt(token));
         e.apply();
     }
@@ -162,6 +186,8 @@ final class HaConfig {
             case "sonne": return com.gathin.tvhome.R.drawable.mein_ic_sun;
             case "aus": return com.gathin.tvhome.R.drawable.mein_ic_power;
             case "arbeit": return com.gathin.tvhome.R.drawable.mein_ic_work;
+            case "sofa": return com.gathin.tvhome.R.drawable.mein_ic_sofa;
+            case "lampe": return com.gathin.tvhome.R.drawable.mein_ic_desk_lamp;
             default: return com.gathin.tvhome.R.drawable.mein_ic_home;
         }
     }

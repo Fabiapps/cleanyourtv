@@ -125,6 +125,11 @@ Android-Keystore und wird nie angezeigt oder geloggt. Nur Adressen im lokalen Ne
   Am TV stehen sie als runde Symbol-Buttons unter Titel und Chips; der Name erscheint beim Fokus daneben. Statt
   einer Szene geht `light.*`: ein Umschalter, der alle Lichter ausschaltet, solange eins brennt, sonst alle an.
   Danach ist keine Szene mehr markiert, bis wieder eine ausgelöst wird.
+  Der Umschalter kann beim Einschalten eine Szene auslösen (Feld `"on": "scene.…"`, z. B. Gemütlich).
+- Wohnung (bis zu 8 Einträge, am TV höchstens drei, Hinweise zuerst, sonst „Alles ruhig“): Messwerte stehen immer da
+  (CO₂ ab 1000 ppm „lüften“, Luftfeuchte ab 70 %, Bodenfeuchte unter 30 % „gießen“, Temperatur); Saugroboter
+  (`vacuum.*`: saugt mit Raum, fährt zurück, Fehler, Tank-/Wasser-Probleme), getrennte Verbindung, offene Fenster/Türen,
+  Wasser und Rauch erscheinen nur, wenn etwas los ist. Geladen wird nur beim Zurückkehren auf den Startbildschirm.
 - Gäste-WLAN (Einstellungen-Knopf oben rechts → „Gäste-WLAN“): zeigt den QR-Code des FRITZ!Box-Gastzugangs aus
   Home Assistant (Integration FRITZ!Box Tools, `image.*` und `switch.*` mit „Gast“ im Namen) und schaltet den
   Gastzugang an oder aus. Nur sichtbar, wenn Home Assistant eingerichtet ist.

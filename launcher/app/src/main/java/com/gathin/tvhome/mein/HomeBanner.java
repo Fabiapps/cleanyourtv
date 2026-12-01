@@ -34,7 +34,11 @@ final class HomeBanner extends GlassPanel {
     private final Listener listener;
     private final LinearLayout home, chipRow, group;
     private final TextView focusName;
-    private final View divider;
+    private final View divider, statusDivider;
+    private final LinearLayout statusColumn, statusRows;
+    private final TextView statusLabel;
+    private List<HaClient.Status> statusItems = new ArrayList<>();
+    private boolean statusEnabled, statusLoaded;
     private final TextView sceneLine;
     private final List<PillView> sceneButtons = new ArrayList<>();
     private final List<String> sceneNames = new ArrayList<>();
@@ -107,7 +111,22 @@ final class HomeBanner extends GlassPanel {
         flp.setMarginStart(dp(14));
         buttonRow.addView(focusName, flp);
         info.addView(buttonRow, wrap());
-        addView(home, new LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1.2f));
+        addView(home, new LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1.15f));
+
+        // ---- Mitte: Wohnung (Status aus Home Assistant, nicht fokussierbar) ----
+        statusDivider = new View(ctx);
+        statusDivider.setBackgroundColor(0x1FFFFFFF);
+        LayoutParams sdl = new LayoutParams(Math.max(1, dp(1)), ViewGroup.LayoutParams.MATCH_PARENT);
+        sdl.setMargins(dp(12), 0, dp(12), 0);
+        addView(statusDivider, sdl);
+        statusColumn = column();
+        statusLabel = text("Wohnung", 11, 600, palette.onSurfaceVariant);
+        statusColumn.addView(statusLabel);
+        statusRows = column();
+        LayoutParams srl = wrap();
+        srl.topMargin = dp(10);
+        statusColumn.addView(statusRows, srl);
+        addView(statusColumn, new LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
 
         // ---- Trennlinie ----
         divider = new View(ctx);
@@ -199,6 +218,7 @@ final class HomeBanner extends GlassPanel {
         boolean show = !scenes.isEmpty();
         home.setVisibility(show ? VISIBLE : GONE);
         divider.setVisibility(show ? VISIBLE : GONE);
+        updateStatusVisibility();
         lastFocusedScene = Math.min(lastFocusedScene, Math.max(0, scenes.size() - 1));
         int keep = selected;
         selected = -1;
@@ -228,6 +248,75 @@ final class HomeBanner extends GlassPanel {
             sceneNames.set(i, name);
             sceneButtons.get(i).setContentDescription(name);
             if (sceneButtons.get(i).isFocused()) focusName.setText(name);
+        }
+    }
+
+    /** Ob „Wohnung“ Einträge hat (sonst Spalte ausblenden). */
+    void setStatusEnabled(boolean enabled) {
+        statusEnabled = enabled;
+        updateStatusVisibility();
+    }
+
+    private void updateStatusVisibility() {
+        boolean show = statusEnabled && home.getVisibility() == VISIBLE;
+        statusColumn.setVisibility(show ? VISIBLE : GONE);
+        statusDivider.setVisibility(show ? VISIBLE : GONE);
+    }
+
+    /** „Wohnung“: Hinweise zuerst, höchstens drei; nichts zu melden: „Alles ruhig“. null: nicht erreichbar. */
+    void setStatus(List<HaClient.Status> items) {
+        statusItems = items == null ? null : new ArrayList<>(items);
+        statusLoaded = true;
+        renderStatus();
+    }
+
+    private void renderStatus() {
+        statusRows.removeAllViews();
+        if (!statusLoaded) return;   // vor dem ersten Laden nichts zeigen (kein kurzes „Alles ruhig“)
+        List<HaClient.Status> shown = new ArrayList<>();
+        if (statusItems != null) {
+            for (HaClient.Status st : statusItems) if (st.alert) shown.add(st);
+            for (HaClient.Status st : statusItems) if (!st.alert) shown.add(st);
+        }
+        if (shown.size() > 3) shown = shown.subList(0, 3);
+        if (shown.isEmpty()) {
+            boolean ok = statusItems != null;
+            int soft = darkText ? Palette.withAlpha(palette.surface, 0.72f) : palette.onSurfaceVariant;
+            shown.add(new HaClient.Status(ok ? "check" : "warning", ok ? "Alles ruhig" : "Keine Daten", false));
+            addStatusRow(shown.get(0), 0x00000000, soft, true);
+            return;
+        }
+        for (HaClient.Status st : shown) {
+            if (st.alert) addStatusRow(st, palette.primary, palette.onPrimary, false);
+            else addStatusRow(st, palette.secondaryContainer, palette.onSecondaryContainer, false);
+        }
+    }
+
+    private void addStatusRow(HaClient.Status st, int bg, int fg, boolean plain) {
+        PillView row = new PillView(getContext()).chip(bg, fg).text(st.text, 12, st.alert ? 650 : 500)
+                .padding(plain ? 0 : 10);
+        row.icon(getContext().getDrawable(statusIcon(st.icon)), 15, 7);
+        row.corners(Ui.dpf(getContext(), 10), Ui.dpf(getContext(), 10));
+        row.setMaxLines(1);
+        row.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        row.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+        row.setFocusable(false);
+        LayoutParams lp = new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(30));
+        if (statusRows.getChildCount() > 0) lp.topMargin = dp(6);
+        statusRows.addView(row, lp);
+    }
+
+    private static int statusIcon(String key) {
+        switch (key) {
+            case "air": return R.drawable.mein_ic_st_air;
+            case "drop": return R.drawable.mein_ic_st_drop;
+            case "thermo": return R.drawable.mein_ic_st_thermo;
+            case "plant": return R.drawable.mein_ic_st_plant;
+            case "window": return R.drawable.mein_ic_st_window;
+            case "warning": return R.drawable.mein_ic_st_warning;
+            case "vacuum": return R.drawable.mein_ic_st_vacuum;
+            case "wifi_off": return R.drawable.mein_ic_st_wifi_off;
+            default: return R.drawable.mein_ic_st_check;
         }
     }
 
@@ -303,11 +392,13 @@ final class HomeBanner extends GlassPanel {
             t.setTextColor(strong);
             t.setShadowLayer(r, 0, dy, shadow);
         }
-        for (TextView t : new TextView[]{sceneLine, lastLabel, lastLine}) {
+        for (TextView t : new TextView[]{sceneLine, lastLabel, lastLine, statusLabel}) {
             t.setTextColor(soft);
             t.setShadowLayer(r, 0, dy, shadow);
         }
         divider.setBackgroundColor(darkText ? 0x26000000 : 0x1FFFFFFF);
+        statusDivider.setBackgroundColor(darkText ? 0x26000000 : 0x1FFFFFFF);
+        renderStatus();
         for (PillView c : chips) c.chip(palette.secondaryContainer, palette.onSecondaryContainer);
         for (int i = 0; i < sceneButtons.size(); i++) {
             PillView b = sceneButtons.get(i);
