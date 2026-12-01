@@ -65,6 +65,25 @@ final class HaClient {
         request("GET", "/api/", null);
     }
 
+    /** Alle Lichter an oder aus. */
+    void setAllLights(boolean on) throws HaException {
+        try {
+            request("POST", "/api/services/light/" + (on ? "turn_on" : "turn_off"),
+                    new JSONObject().put("entity_id", "all").toString());
+        } catch (JSONException e) {
+            throw new HaException("Interner Fehler");
+        }
+    }
+
+    /** Anzahl eingeschalteter light.*-Entities. */
+    static int lightsOn(Map<String, JSONObject> states) {
+        int on = 0;
+        for (Map.Entry<String, JSONObject> e : states.entrySet()) {
+            if (e.getKey().startsWith("light.") && "on".equals(e.getValue().optString("state"))) on++;
+        }
+        return on;
+    }
+
     void turnOnScene(String entity) throws HaException {
         try {
             request("POST", "/api/services/scene/turn_on", new JSONObject().put("entity_id", entity).toString());

@@ -372,7 +372,7 @@ public class HomeActivity extends Activity {
         haWorker.execute(() -> {
             String token = config.token();
             List<String> texts = new java.util.ArrayList<>();
-            int latest = -1;
+            int latest = -1, lights = -1;
             try {
                 if (token == null) throw new HaClient.HaException("Token fehlt");
                 java.util.Map<String, org.json.JSONObject> states = new HaClient(url, token).states();
@@ -381,14 +381,16 @@ public class HomeActivity extends Activity {
                     if (t != null) texts.add(t);
                 }
                 latest = HaClient.latestScene(scenes, states);
+                lights = HaClient.lightsOn(states);
             } catch (HaClient.HaException e) {
                 texts.clear();
                 texts.add("Home Assistant nicht erreichbar");
             }
-            int active = latest;
+            int active = latest, lightCount = lights;
             runOnUiThread(() -> {
                 if (isDestroyed()) return;
                 banner.setChips(texts);
+                if (lightCount >= 0) banner.setLightsOn(lightCount);
                 if (active >= 0) {
                     config.setActiveScene(active);
                     banner.select(active, true);
@@ -402,6 +404,10 @@ public class HomeActivity extends Activity {
         HaConfig config = new HaConfig(this);
         List<HaConfig.Scene> scenes = config.scenes();
         if (!config.configured() || index >= scenes.size()) return;
+        if (scenes.get(index).isToggle()) {
+            toggleLights(config);
+            return;
+        }
         int before = banner.selected();
         banner.select(index, true);
         String entity = scenes.get(index).entity, url = config.url();
@@ -423,6 +429,30 @@ public class HomeActivity extends Activity {
                     Toast.makeText(this, message, Toast.LENGTH_LONG).show();
                 });
             }
+        });
+    }
+
+    /** Licht-Umschalter: brennt etwas, alles aus; sonst alles an. Danach Zustände neu holen (Chip, Beschriftung). */
+    private void toggleLights(HaConfig config) {
+        boolean on = banner.lightsOn() == 0;
+        String url = config.url();
+        banner.setLightsOn(on ? 1 : 0);   // sofort umbeschriften; refreshHome setzt die echte Zahl
+        haWorker.execute(() -> {
+            String error = null;
+            try {
+                String token = config.token();
+                if (token == null) throw new HaClient.HaException("Token fehlt, bitte neu einrichten.");
+                new HaClient(url, token).setAllLights(on);
+            } catch (HaClient.HaException e) {
+                error = e.getMessage();
+            }
+            String message = error;
+            runOnUiThread(() -> {
+                if (isDestroyed()) return;
+                if (message != null) Toast.makeText(this, message, Toast.LENGTH_LONG).show();
+                // HA meldet die neuen Zustände nicht sofort: kurz warten, dann einmal neu laden.
+                banner.postDelayed(this::refreshHome, 1200);
+            });
         });
     }
 
@@ -636,6 +666,7 @@ public class HomeActivity extends Activity {
                     if (!up && !(banner.focusable() && banner.focusRemembered())) appRow.focusRemembered();
                     return true;
                 case BANNER:
+                    if (banner.moveInGroup(getCurrentFocus(), up)) return true;
                     if (up) focusPills(); else appRow.focusRemembered();
                     return true;
                 case ROW:

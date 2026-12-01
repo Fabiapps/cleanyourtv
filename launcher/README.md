@@ -122,6 +122,8 @@ Android-Keystore und wird nie angezeigt oder geloggt. Nur Adressen im lokalen Ne
 
 - Szenen (bis zu 4): Name, `scene.*`-Entity, Symbol. Auslösen per `scene.turn_on`; die zuletzt aktivierte Szene
   liest der Launcher aus Home Assistant, das Szenen-Symbol morpht zur Form der Szene.
+  Am TV stehen sie als 2×2-Block neben Titel und Chips. Statt einer Szene geht `light.*`: ein Umschalter, der
+  „Alle aus“ zeigt, solange ein Licht brennt (`light.turn_off` für alle), sonst „Alle an“.
 - Status-Chips (bis zu 3): Bezeichnung + Entity. Sensor → „Wohnzimmer 21,4 °C“, Fenster-/Türsensor → „Fenster zu“,
   Klima → aktuelle Temperatur, `light.*` → „2 Lichter an“.
 - Geladen wird nur, wenn der Startbildschirm sichtbar wird (onResume), kein Dauer-Polling.

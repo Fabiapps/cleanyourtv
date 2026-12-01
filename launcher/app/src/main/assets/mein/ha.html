@@ -51,7 +51,7 @@
     </div>
     <div class="card">
       <h2>Szenen (bis zu 4)</h2>
-      <div class="hint">Name · scene.-Entity · Symbol</div>
+      <div class="hint">Name · scene.-Entity · Symbol. Am TV als 2×2-Block. light.* statt einer Szene: Umschalter „Alle an / Alle aus“.</div>
       <div id="scenes"></div>
     </div>
     <div class="card">
@@ -67,7 +67,7 @@
   <datalist id="chipList"></datalist>
 </main>
 <script>
-  const ICONS = [['film','Film'],['licht','Licht'],['sonne','Sonne'],['aus','Aus'],['haus','Haus']];
+  const ICONS = [['film','Film'],['licht','Licht'],['sonne','Sonne'],['aus','Aus'],['haus','Haus'],['arbeit','Arbeit']];
   const $ = id => document.getElementById(id);
   let pin = '';
   function say(t, err) { $('status').textContent = t; $('status').className = err ? 'err' : ''; }
@@ -111,6 +111,8 @@
         const o = document.createElement('option'); o.value = x.id; o.label = x.name;
         (x.id.startsWith('scene.') ? $('sceneList') : $('chipList')).appendChild(o);
       });
+      const t = document.createElement('option'); t.value = 'light.*'; t.label = 'Alle Lichter an/aus (Umschalter)';
+      $('sceneList').appendChild(t);
       say(list.length + ' Entities geladen. Beim Tippen in die Felder erscheinen Vorschläge.');
     }).catch(e => say(e.message, true));
   });

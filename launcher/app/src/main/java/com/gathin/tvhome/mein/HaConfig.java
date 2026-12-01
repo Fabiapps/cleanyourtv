@@ -18,7 +18,9 @@ import java.util.List;
 final class HaConfig {
     static final int MAX_SCENES = 4, MAX_CHIPS = 3;
     /** Icons, die eine Szene haben kann (Schlüssel in der Konfiguration). */
-    static final String[] ICONS = {"film", "licht", "sonne", "aus", "haus"};
+    static final String[] ICONS = {"film", "licht", "sonne", "aus", "haus", "arbeit"};
+    /** Statt einer Szene: alle Lichter an/aus (light.turn_on/turn_off für alle). */
+    static final String LIGHTS_TOGGLE = "light.*";
 
     static final class Scene {
         final String name, entity, icon;
@@ -27,6 +29,11 @@ final class HaConfig {
             this.name = name;
             this.entity = entity;
             this.icon = icon;
+        }
+
+        /** Kein Szenen-Zustand, sondern der Licht-Umschalter (wird nie „aktive Szene“). */
+        boolean isToggle() {
+            return LIGHTS_TOGGLE.equals(entity);
         }
     }
 
@@ -76,7 +83,7 @@ final class HaConfig {
             for (int i = 0; i < a.length() && out.size() < MAX_SCENES; i++) {
                 JSONObject o = a.getJSONObject(i);
                 String name = o.optString("name").trim(), entity = o.optString("entity").trim();
-                if (!name.isEmpty() && entity.startsWith("scene.")) out.add(new Scene(name, entity, o.optString("icon", "haus")));
+                if (!name.isEmpty() && (entity.startsWith("scene.") || entity.equals(LIGHTS_TOGGLE))) out.add(new Scene(name, entity, o.optString("icon", "haus")));
             }
         } catch (JSONException ignored) {
         }
@@ -145,6 +152,7 @@ final class HaConfig {
             case "licht": return com.gathin.tvhome.R.drawable.mein_ic_bulb;
             case "sonne": return com.gathin.tvhome.R.drawable.mein_ic_sun;
             case "aus": return com.gathin.tvhome.R.drawable.mein_ic_power;
+            case "arbeit": return com.gathin.tvhome.R.drawable.mein_ic_work;
             default: return com.gathin.tvhome.R.drawable.mein_ic_home;
         }
     }
