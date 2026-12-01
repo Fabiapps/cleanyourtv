@@ -187,7 +187,7 @@ final class HaConfig {
             case "aus": return com.gathin.tvhome.R.drawable.mein_ic_power;
             case "arbeit": return com.gathin.tvhome.R.drawable.mein_ic_work;
             case "sofa": return com.gathin.tvhome.R.drawable.mein_ic_sofa;
-            case "lampe": return com.gathin.tvhome.R.drawable.mein_ic_desk_lamp;
+            case "lampe": return com.gathin.tvhome.R.drawable.mein_ic_ceiling_light;
             default: return com.gathin.tvhome.R.drawable.mein_ic_home;
         }
     }
